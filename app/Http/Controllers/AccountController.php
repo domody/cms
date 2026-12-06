@@ -5,13 +5,18 @@ namespace App\Http\Controllers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class AccountController extends Controller
 {
-    public function edit(): View
+    public function edit(Request $request): Response
     {
-        return view('account.password');
+        return Inertia::render('account/password', [
+            'breadcrumbs' => [['label' => 'Account']],
+            'pageTitle' => 'Account',
+            'pageDescription' => $request->user()->email,
+        ]);
     }
 
     /**

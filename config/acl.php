@@ -8,10 +8,12 @@ use App\Http\Controllers\Admin\SiteTokenController as AdminSiteTokenController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Site\CollectionController;
+use App\Http\Controllers\Site\CollectionEntryController;
 use App\Http\Controllers\Site\DashboardController as SiteDashboardController;
 use App\Http\Controllers\Site\HistoryController;
 use App\Http\Controllers\Site\MediaController;
 use App\Http\Controllers\Site\MediaFolderController;
+use App\Http\Controllers\Site\MediaPickerController;
 use App\Http\Controllers\Site\PageController;
 use App\Http\Controllers\Site\UserController as SiteUserController;
 use App\Models\AccessLevel;
@@ -93,10 +95,16 @@ return [
             [PageController::class, 'index'],
             [PageController::class, 'show'],
             [PageController::class, 'edit'],
+            [PageController::class, 'update'],
             [CollectionController::class, 'index'],
             [CollectionController::class, 'show'],
             [CollectionController::class, 'create'],
             [CollectionController::class, 'edit'],
+            [CollectionEntryController::class, 'store'],
+            [CollectionEntryController::class, 'update'],
+            [CollectionEntryController::class, 'reorder'],
+            [MediaPickerController::class, 'index'],
+            [MediaPickerController::class, 'store'],
             [MediaController::class, 'index'],
             [MediaController::class, 'store'],
             [MediaController::class, 'update'],
@@ -111,6 +119,7 @@ return [
         'siteManage' => [
             [MediaController::class, 'destroy'],
             [MediaController::class, 'bulkDestroy'],
+            [CollectionEntryController::class, 'destroy'],
             [HistoryController::class, 'index'],
             [SiteUserController::class, 'index'],
             [SiteUserController::class, 'create'],

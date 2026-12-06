@@ -4,9 +4,6 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\EnforceAcl;
 use App\Http\Middleware\SetCurrentSite;
-use App\Livewire\CollectionEntryEditor;
-use App\Livewire\CollectionEntryList;
-use App\Livewire\PageEditor;
 use App\Models\ActivityLog;
 use App\Models\BlockDefinition;
 use App\Models\CollectionDefinition;
@@ -38,7 +35,6 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use InvalidArgumentException;
-use Livewire\Livewire;
 use LogicException;
 use RuntimeException;
 use Tests\TestCase;
@@ -64,6 +60,24 @@ class SiteScopingTest extends TestCase
     private function enter(Site $site): void
     {
         app(CurrentSite::class)->set($site);
+    }
+
+    /**
+     * POST the page editor's state to the current site: the page's own title and
+     * status unless overridden, and one block's content.
+     *
+     * @param  array<string, mixed>  $content
+     * @param  array<string, mixed>  $overrides
+     */
+    private function savePage(Page $page, ?PageBlock $block, array $content = [], array $overrides = [])
+    {
+        $slug = app(CurrentSite::class)->get()->slug;
+
+        return $this->post("/{$slug}/pages/{$page->slug}", $overrides + [
+            'title' => $page->title,
+            'status' => $page->status,
+            'blocks' => $block === null ? [] : [['id' => $block->id, 'is_visible' => true, 'content' => $content]],
+        ]);
     }
 
     public function test_site_owned_reads_throw_with_no_current_site(): void
@@ -309,15 +323,8 @@ class SiteScopingTest extends TestCase
         $this->enter($site);
         $this->actingAs($user);
 
-        Livewire::test(PageEditor::class, ['page' => $page])
-            ->set('blocks.0.content.image', $foreign->id)
-            ->call('save')
-            ->assertHasErrors(['blocks.0.content.image']);
-
-        Livewire::test(PageEditor::class, ['page' => $page])
-            ->set('blocks.0.content.image', $own->id)
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->savePage($page, $block, ['image' => $foreign->id])->assertSessionHasErrors(['blocks.0.content.image']);
+        $this->savePage($page, $block, ['image' => $own->id])->assertSessionHasNoErrors();
 
         $this->assertSame($own->id, $block->refresh()->content['image']);
     }
@@ -413,15 +420,10 @@ class SiteScopingTest extends TestCase
         $this->actingAs($user);
         URL::defaults(['site' => $site->slug]);
 
-        Livewire::test(PageEditor::class, ['page' => $page])
-            ->set('blocks.0.content.members', 'elsewhere')
-            ->call('save')
-            ->assertHasErrors(['blocks.0.content.members']);
+        $block = $page->blocks()->firstOrFail();
 
-        Livewire::test(PageEditor::class, ['page' => $page])
-            ->set('blocks.0.content.members', 'common-law-team')
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->savePage($page, $block, ['members' => 'elsewhere'])->assertSessionHasErrors(['blocks.0.content.members']);
+        $this->savePage($page, $block, ['members' => 'common-law-team'])->assertSessionHasNoErrors();
 
         $members = BlockDefinition::resolveBlocks($page->blocks()->get())[0]['content']['members'];
         $this->assertSame(['new'], array_column($members, 'slug'));
@@ -454,14 +456,11 @@ class SiteScopingTest extends TestCase
         $this->actingAs($user);
 
         foreach (range(1, 2) as $_) {
-            Livewire::test(CollectionEntryEditor::class, ['definition' => $definition])
-                ->set('title', 'Ann Lee')
-                ->set('data.role', 'CEO')
-                ->call('save')
-                ->assertHasNoErrors();
+            $this->post('/own-site/collections/team/entries', ['title' => 'Ann Lee', 'status' => 'draft', 'data' => ['role' => 'CEO']])
+                ->assertSessionHasNoErrors();
         }
 
-        Livewire::test(CollectionEntryEditor::class, ['definition' => $definition])->call('save')->assertHasErrors(['title']);
+        $this->post('/own-site/collections/team/entries', ['status' => 'draft'])->assertSessionHasErrors(['title']);
 
         $entries = CollectionEntry::orderBy('id')->get();
         $this->assertSame(['ann-lee', 'ann-lee-2'], $entries->pluck('slug')->all());
@@ -472,7 +471,8 @@ class SiteScopingTest extends TestCase
         $this->get("/own-site/collections/team/entries/{$foreign->id}/edit")->assertNotFound();
         $this->get("/own-site/collections/team/entries/{$entries[0]->id}/edit")->assertOk();
         $this->get('/own-site/collections/team')->assertOk();
-        $this->get('/own-site/collections')->assertOk()->assertSee('/own-site/collections/team');
+        $this->get('/own-site/collections')->assertInertia(fn ($page) => $page
+            ->where('collections.0.url', url('/own-site/collections/team')));
     }
 
     public function test_an_admin_creates_a_site_and_a_customer_cannot_reach_the_management_routes(): void
@@ -647,8 +647,9 @@ class SiteScopingTest extends TestCase
 
         Http::fake(['site-a.test/*' => Http::response('', 200)]);
 
-        Livewire::test(PageEditor::class, ['page' => $page])->set('title', 'About us')->call('save')->assertHasNoErrors();
-        Livewire::test(CollectionEntryEditor::class, ['definition' => $definition])->set('title', 'Ann')->call('save')->assertHasNoErrors();
+        $block = $page->blocks()->firstOrFail();
+        $this->savePage($page, $block, ['members' => 'team'], ['title' => 'About us'])->assertSessionHasNoErrors();
+        $this->post("/{$site->slug}/collections/team/entries", ['title' => 'Ann', 'status' => 'draft'])->assertSessionHasNoErrors();
 
         Http::assertSentCount(2);
         Http::assertSent(fn ($request) => $request->url() === 'https://site-a.test/api/revalidate'
@@ -660,7 +661,7 @@ class SiteScopingTest extends TestCase
         // A frontend that is down: the content is still saved.
         Http::fake(['site-a.test/*' => Http::response('boom', 500)]);
 
-        Livewire::test(PageEditor::class, ['page' => $page])->set('title', 'About again')->call('save')->assertHasNoErrors();
+        $this->savePage($page, $block, ['members' => 'team'], ['title' => 'About again'])->assertSessionHasNoErrors();
         $this->assertSame('About again', $page->refresh()->title);
     }
 
@@ -769,8 +770,10 @@ class SiteScopingTest extends TestCase
         $site->users()->attach($editor, ['role' => SiteRole::EDITOR]);
         $site->users()->attach($owner, ['role' => SiteRole::OWNER]);
 
-        $this->actingAs($editor)->get('/client-site/dashboard')->assertOk()->assertDontSee('Recent activity')->assertDontSee('Members');
-        $this->actingAs($owner)->get('/client-site/dashboard')->assertOk()->assertSee('Recent activity')->assertSee('Members');
+        $this->actingAs($editor)->get('/client-site/dashboard')->assertInertia(fn ($page) => $page
+            ->component('dashboard')->where('activity', null)->where('memberCount', null));
+        $this->actingAs($owner)->get('/client-site/dashboard')->assertInertia(fn ($page) => $page
+            ->component('dashboard')->where('activity', [])->where('memberCount', 2));
     }
 
     public function test_an_admin_sees_every_site_and_user_with_roles_in_the_admin_lists(): void
@@ -787,7 +790,12 @@ class SiteScopingTest extends TestCase
         $this->actingAs($admin)->get('/admin/sites')
             ->assertOk()->assertSeeInOrder(['Acme', 'Olive Owner', 'Globex'])->assertDontSee('Eddie Editor');
         $this->actingAs($admin)->get('/admin/users')
-            ->assertOk()->assertSee('Eddie Editor')->assertSee('2 Sites')->assertSee('x2');
+            ->assertInertia(fn ($page) => $page
+                ->component('admin/users/index')
+                ->where('users', fn ($users) => collect($users)->contains(fn ($user) => $user['name'] === 'Eddie Editor'
+                    && $user['site_count'] === 2
+                    && $user['distinct_role_count'] === 1
+                    && $user['role_count'] === 2)));
     }
 
     public function test_a_customer_gets_a_404_on_the_admin_site_and_user_lists(): void
@@ -892,11 +900,8 @@ class SiteScopingTest extends TestCase
         $this->enter($site);
         $this->actingAs($user);
 
-        Livewire::test(PageEditor::class, ['page' => $page])
-            ->set('title', 'Welcome')
-            ->set('blocks.0.content.heading', 'New')
-            ->call('save')
-            ->assertHasNoErrors();
+        $block = $page->blocks()->firstOrFail();
+        $this->savePage($page, $block, ['heading' => 'New'], ['title' => 'Welcome'])->assertSessionHasNoErrors();
 
         $log = ActivityLog::where('subject_type', 'page')->where('event', 'updated')->get()->first(fn ($entry) => isset($entry->changes['title']));
         $this->assertSame($user->id, $log->user_id);
@@ -908,7 +913,7 @@ class SiteScopingTest extends TestCase
 
         // Saving again without edits records nothing new.
         $count = ActivityLog::count();
-        Livewire::test(PageEditor::class, ['page' => $page])->call('save');
+        $this->savePage($page->refresh(), $block, ['heading' => 'New']);
         $this->assertSame($count, ActivityLog::count());
 
         $this->actingAs($user)->get('/own/history')->assertOk()->assertSee('Edie Editor')->assertSee('Welcome');
@@ -972,8 +977,13 @@ class SiteScopingTest extends TestCase
         $editor = User::factory()->memberOf($site, SiteRole::EDITOR)->create();
         $owner = User::factory()->memberOf($site, SiteRole::OWNER)->create();
 
-        $this->actingAs($editor)->get('/own/dashboard')->assertSee('/own/pages', false)->assertDontSee('/own/users', false)->assertDontSee('/own/history', false);
-        $this->actingAs($owner)->get('/own/dashboard')->assertSee('/own/users', false)->assertSee('/own/history', false);
+        $navUrls = fn ($user) => collect($this->actingAs($user)->get('/own/dashboard')->viewData('page')['props']['nav'])->pluck('url');
+
+        $this->assertTrue($navUrls($editor)->contains(url('/own/pages')));
+        $this->assertFalse($navUrls($editor)->contains(url('/own/users')));
+        $this->assertFalse($navUrls($editor)->contains(url('/own/history')));
+        $this->assertTrue($navUrls($owner)->contains(url('/own/users')));
+        $this->assertTrue($navUrls($owner)->contains(url('/own/history')));
     }
 
     public function test_admins_cannot_hand_out_ownership_or_touch_owners(): void
@@ -1005,11 +1015,11 @@ class SiteScopingTest extends TestCase
         URL::defaults(['site' => $site->slug]);
 
         $this->actingAs($editor);
-        Livewire::test(CollectionEntryList::class, ['definition' => $definition])->call('delete', $entry->id)->assertForbidden();
+        $this->delete("/own/collections/team/entries/{$entry->id}")->assertNotFound();
         $this->assertDatabaseHas('collection_entries', ['id' => $entry->id]);
 
         $this->actingAs($admin);
-        Livewire::test(CollectionEntryList::class, ['definition' => $definition])->call('delete', $entry->id);
+        $this->delete("/own/collections/team/entries/{$entry->id}");
         $this->assertDatabaseMissing('collection_entries', ['id' => $entry->id]);
     }
 
@@ -1022,10 +1032,10 @@ class SiteScopingTest extends TestCase
         $this->enter($site);
         $this->actingAs($editor);
 
-        Livewire::test(PageEditor::class, ['page' => $page])->set('status', PageStatus::PUBLISHED)->call('save')->assertHasNoErrors();
+        $this->savePage($page, null, [], ['status' => PageStatus::PUBLISHED])->assertSessionHasNoErrors();
         $this->assertSame(PageStatus::PUBLISHED, $page->refresh()->status);
 
-        Livewire::test(PageEditor::class, ['page' => $page])->set('status', PageStatus::DRAFT)->call('save')->assertHasNoErrors();
+        $this->savePage($page->refresh(), null, [], ['status' => PageStatus::DRAFT])->assertSessionHasNoErrors();
         $this->assertSame(PageStatus::DRAFT, $page->refresh()->status);
     }
 
@@ -1044,7 +1054,7 @@ class SiteScopingTest extends TestCase
         $this->actingAs($user)->get('/own/media')->assertOk()->assertSee('Team')->assertDontSee('Theirs')->assertDontSee('Sunset-Beach.jpg');
         $this->actingAs($user)->get('/own/media?page=2')->assertOk();
         $this->actingAs($user)->get("/own/media?folder={$folder->id}")->assertOk()->assertSee('Sunset-Beach.jpg')->assertDontSee('generic.jpg');
-        $this->actingAs($user)->get('/own/media?q=SUNSET')->assertOk()->assertSee('Sunset-Beach.jpg')->assertDontSee('sunset-elsewhere.jpg');
+        $this->actingAs($user)->get('/own/media?q=SUNSET&subfolders=1')->assertOk()->assertSee('Sunset-Beach.jpg')->assertDontSee('sunset-elsewhere.jpg');
         $this->actingAs($user)->get('/own/media?q=100%25')->assertOk();
 
         $image = Media::where('original_name', 'generic.jpg')->firstOrFail();
@@ -1169,7 +1179,12 @@ class SiteScopingTest extends TestCase
         $this->assertDatabaseHas('media_usages', ['media_id' => $used->id, 'subject_type' => 'page', 'subject_id' => $page->id]);
         $this->assertDatabaseHas('media_usages', ['media_id' => $used->id, 'subject_type' => 'collection_entry', 'subject_id' => $entry->id]);
 
-        $this->actingAs($admin)->get('/own/media')->assertOk()->assertSee('Used in 2 places');
+        $this->actingAs($admin)->get('/own/media')->assertInertia(fn ($inertia) => $inertia
+            ->component('media/index')
+            ->where('media', fn ($items) => collect($items)->firstWhere('id', $used->id)['usage_count'] === 2
+                && collect($items)->firstWhere('id', $free->id)['usage_count'] === 0));
+        $this->actingAs($admin)->get("/own/media?media={$used->id}")->assertInertia(fn ($inertia) => $inertia
+            ->where('selected.usages', fn ($usages) => count($usages) === 2));
 
         // In use: refused unless forced; bulk delete keeps it and removes the free one.
         $this->actingAs($admin)->delete("/own/media/{$used->id}")->assertRedirect();

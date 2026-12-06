@@ -83,6 +83,24 @@ class ActivityLog extends Model
     }
 
     /**
+     * One entry in words, for the activity tables ("Updated page Home").
+     *
+     * @return array{id: int, event: string, type: string, label: string, actor: string, when: string, when_exact: string}
+     */
+    public function summary(): array
+    {
+        return [
+            'id' => $this->id,
+            'event' => Str::headline($this->event),
+            'type' => strtolower(self::typeLabel($this->subject_type)),
+            'label' => $this->subject_label,
+            'actor' => $this->actor(),
+            'when' => $this->created_at->diffForHumans(),
+            'when_exact' => $this->created_at->toDateTimeString(),
+        ];
+    }
+
+    /**
      * Record one entry. Without an explicit site it uses the current one.
      * An "updated" event with nothing changed is not recorded.
      *

@@ -11,9 +11,11 @@ use App\Models\MediaUsage;
 use App\Models\Scopes\CurrentSite;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class MediaController extends Controller
 {
@@ -23,7 +25,7 @@ class MediaController extends Controller
      * One folder of the library (the root by default), or, with a search,
      * every folder. Each image shows where it is used.
      */
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
@@ -62,24 +64,93 @@ class MediaController extends Controller
         $selected = isset($filters['media']) ? Media::with('usages')->find($filters['media']) : null;
         $usageLinks = MediaUsage::describe($media->getCollection()->flatMap->usages->merge($selected?->usages ?? []));
 
-        return view('media.index', [
-            'media' => $media,
-            'selected' => $selected,
-            'selectedUsages' => ($selected?->usages ?? collect())->map(fn ($usage) => $usageLinks->get($usage->id))->filter()->values(),
-            'folder' => $folder,
-            'trail' => $folder?->trail() ?? collect(),
-            'folders' => $search === '' ? MediaFolder::where('parent_id', $folder?->id)->withCount('media')->orderBy('name')->get() : collect(),
-            'folderTree' => MediaFolder::tree(),
+        $trail = $folder?->trail() ?? collect();
+        $folderPaths = MediaFolder::paths();
+
+        return Inertia::render('media/index', [
+            'breadcrumbs' => [['label' => 'Media']],
+            'usage' => Media::usage($used, $limit),
+            'media' => $media->getCollection()->map(fn (Media $item) => [
+                'id' => $item->id,
+                'original_name' => $item->original_name,
+                'alt' => $item->alt,
+                'thumb' => $item->variantUrl('thumb'),
+                'dimensions' => $item->width ? "{$item->width}×{$item->height}" : null,
+                'size' => Media::formatBytes($item->size),
+                'usage_count' => $item->usages->count(),
+                'url' => $request->fullUrlWithQuery(['media' => $item->id]),
+                'selected' => $selected?->id === $item->id,
+            ])->all(),
+            'pagination' => [
+                'from' => $media->firstItem(),
+                'to' => $media->lastItem(),
+                'total' => $media->total(),
+                'links' => $media->hasPages()
+                    ? collect($media->linkCollection())->map(fn (array $link) => [
+                        'label' => trim(str_replace(['Â«', 'Â»'], '', html_entity_decode(strip_tags($link['label'])))),
+                        'url' => $link['url'],
+                        'active' => $link['active'],
+                    ])->all()
+                    : [],
+            ],
+            'selected' => $selected ? [
+                'id' => $selected->id,
+                'original_name' => $selected->original_name,
+                'alt' => $selected->alt,
+                'medium' => $selected->variantUrl('medium'),
+                'dimensions' => $selected->width ? "{$selected->width}×{$selected->height}" : null,
+                'size' => Media::formatBytes($selected->size),
+                'folder_id' => $selected->folder_id === null ? '' : (string) $selected->folder_id,
+                'usages' => ($selected->usages)->map(fn ($usage) => $usageLinks->get($usage->id))->filter()->values(),
+                'closeUrl' => $request->fullUrlWithQuery(['media' => null]),
+                'urls' => [
+                    'update' => route('media.update', $selected),
+                    'replace' => route('media.replace', $selected),
+                    'destroy' => route('media.destroy', $selected),
+                ],
+            ] : null,
+            'folder' => $folder ? ['id' => $folder->id, 'name' => $folder->name, 'media_count' => $folder->media_count] : null,
+            'trail' => $trail->map(fn ($crumb) => ['id' => $crumb->id, 'name' => $crumb->name, 'url' => route('media.index', ['folder' => $crumb->id])])->values(),
+            'folders' => ($search === '' ? MediaFolder::where('parent_id', $folder?->id)->withCount('media')->orderBy('name')->get() : collect())
+                ->map(fn ($child) => ['id' => $child->id, 'name' => $child->name, 'url' => route('media.index', ['folder' => $child->id]), 'media_count' => $child->media_count])->values(),
+            'folderTree' => $this->treeNodes(MediaFolder::tree()),
+            'openIds' => $trail->pluck('id')->values(),
             'libraryCount' => Media::count(),
-            'folderPaths' => MediaFolder::paths(),
+            'folderOptions' => $folderPaths->map(fn ($path, $id) => ['value' => (string) $id, 'label' => $path])->values(),
+            // A parent already at MAX_DEPTH cannot take a child.
+            'parentOptions' => $folderPaths->reject(fn ($path) => substr_count($path, ' / ') + 1 >= MediaFolder::MAX_DEPTH)
+                ->map(fn ($path, $id) => ['value' => (string) $id, 'label' => $path])->values(),
             'search' => $search,
             'subfolders' => $subfolders,
             'maxMegabytes' => Media::MAX_KILOBYTES / 1024,
+            'maxDimension' => Media::MAX_DIMENSION,
             'extensions' => Media::EXTENSIONS,
-            'storageUsed' => $used,
-            'storageLimit' => $limit,
             'canDelete' => auth()->user()->hasSiteAccess(app(CurrentSite::class)->get(), 'siteManage'),
+            'urls' => [
+                'library' => route('media.index'),
+                'store' => route('media.store'),
+                'bulkMove' => route('media.bulk-move'),
+                'bulkDelete' => route('media.bulk-delete'),
+                'folderStore' => route('media-folders.store'),
+                'folderUpdate' => $folder ? route('media-folders.update', $folder) : null,
+                'folderDestroy' => $folder ? route('media-folders.destroy', $folder) : null,
+            ],
         ]);
+    }
+
+    /**
+     * @param  Collection<int, MediaFolder>  $nodes
+     * @return array<int, array<string, mixed>>
+     */
+    private function treeNodes(Collection $nodes): array
+    {
+        return $nodes->map(fn ($node) => [
+            'id' => $node->id,
+            'name' => $node->name,
+            'url' => route('media.index', ['folder' => $node->id]),
+            'total_media' => $node->total_media,
+            'children' => $this->treeNodes($node->children),
+        ])->all();
     }
 
     public function store(Request $request): RedirectResponse

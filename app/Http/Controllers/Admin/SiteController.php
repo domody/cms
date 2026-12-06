@@ -4,35 +4,86 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Site;
+use App\Models\SitePlan;
+use App\Models\SiteRole;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class SiteController extends Controller
 {
-    public function index(): View
+    public function index(): Response
     {
-        return view('admin.sites.index', [
-            'sites' => Site::with('owners')->orderBy('name')->get(),
+        return Inertia::render('admin/sites/index', [
+            'breadcrumbs' => [['label' => 'Admin'], ['label' => 'Sites']],
+            'pageTitle' => 'Sites',
+            'pageDescription' => 'Every site in the CMS.',
+            'sites' => Site::with('owners')->orderBy('name')->get()->map(fn (Site $site) => [
+                'id' => $site->id,
+                'name' => $site->name,
+                'slug' => $site->slug,
+                'url' => route('admin.sites.show', $site->slug),
+                'owners' => $site->owners->pluck('name')->join(', '),
+                'plan' => $site->plan,
+                'plan_label' => SitePlan::label($site->plan),
+            ]),
         ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        return view('admin.sites.create');
+        return Inertia::render('admin/sites/create', [
+            'breadcrumbs' => [
+                ['label' => 'Admin'],
+                ['label' => 'Sites', 'url' => route('admin.sites.index')],
+                ['label' => 'New'],
+            ],
+            'pageTitle' => 'New site',
+            'pageDescription' => "A client's website. Add its users and API token once it exists.",
+        ]);
     }
 
-    public function show(Site $site): View
+    public function show(Site $site): Response
     {
         $site->load('users');
 
-        return view('admin.sites.show', [
-            'site' => $site,
-            'tokens' => $site->tokens()->latest()->get(),
-            'addableUsers' => User::whereNotIn('id', $site->users->modelKeys())->orderBy('name')->get(),
+        return Inertia::render('admin/sites/show', [
+            'breadcrumbs' => [
+                ['label' => 'Admin'],
+                ['label' => 'Sites', 'url' => route('admin.sites.index')],
+                ['label' => $site->name],
+            ],
+            'pageTitle' => $site->name,
+            'pageDescription' => '/'.$site->slug,
+            'site' => [
+                'name' => $site->name,
+                'slug' => $site->slug,
+                'revalidate_url' => $site->revalidate_url,
+                'has_revalidate_secret' => filled($site->revalidate_secret),
+                'dashboard_url' => route('dashboard', $site->slug),
+            ],
+            'members' => $site->users->map(fn (User $member) => [
+                'id' => $member->id,
+                'name' => $member->name,
+                'email' => $member->email,
+                'url' => route('admin.users.show', $member),
+                'disabled' => $member->isDisabled(),
+                'role' => $member->pivot->role,
+                'role_label' => SiteRole::label($member->pivot->role),
+            ]),
+            'addableUsers' => User::whereNotIn('id', $site->users->modelKeys())->orderBy('name')->get()
+                ->map(fn (User $user) => ['value' => (string) $user->id, 'label' => "{$user->name} ({$user->email})"]),
+            'roles' => collect(SiteRole::all())->map(fn ($role) => ['value' => $role, 'label' => SiteRole::label($role)]),
+            'tokens' => $site->tokens()->latest()->get()->map(fn ($token) => [
+                'id' => $token->id,
+                'name' => $token->name,
+                'can_sync' => in_array('sync', $token->abilities ?? []) || in_array('*', $token->abilities ?? []),
+                'last_used' => $token->last_used_at ? 'Used '.$token->last_used_at->diffForHumans() : 'Never used',
+            ]),
         ]);
     }
 

@@ -201,6 +201,36 @@ class Media extends Model
     }
 
     /**
+     * What an image field's picker needs to show a chosen or listed image.
+     *
+     * @return array{id: int, original_name: string, alt: string, thumb: string}
+     */
+    public function pickerItem(): array
+    {
+        return [
+            'id' => $this->id,
+            'original_name' => $this->original_name,
+            'alt' => (string) $this->alt,
+            'thumb' => $this->variantUrl('thumb'),
+        ];
+    }
+
+    /**
+     * Storage used against a plan limit (null = unlimited), as display strings
+     * and a percentage for the usage meter.
+     *
+     * @return array{used: string, limit: ?string, percent: ?int}
+     */
+    public static function usage(int $used, ?int $limit): array
+    {
+        return [
+            'used' => self::formatBytes($used),
+            'limit' => $limit ? self::formatBytes($limit) : null,
+            'percent' => $limit ? (int) min(100, round($used / $limit * 100)) : null,
+        ];
+    }
+
+    /**
      * @throws ValidationException when $bytes more would pass the plan's limit
      */
     public static function ensureRoomFor(int $bytes): void

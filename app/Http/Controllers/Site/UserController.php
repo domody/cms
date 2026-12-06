@@ -13,7 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * The members of the current site. Users are global, so everything here goes
@@ -29,28 +30,67 @@ class UserController extends Controller
 {
     public function __construct(private CurrentSite $currentSite) {}
 
-    public function index(): View
+    public function index(Request $request): Response
     {
-        return view('users.index', [
-            'members' => $this->site()->users()->orderBy('name')->get(),
+        return Inertia::render('users/index', [
+            'breadcrumbs' => [['label' => 'Users']],
+            'pageTitle' => 'Users',
+            'pageDescription' => 'People who can sign in and manage this site.',
+            'createUrl' => route('users.create'),
+            'members' => $this->site()->users()->orderBy('name')->get()->map(fn (User $member) => [
+                'id' => $member->id,
+                'name' => $member->name,
+                'email' => $member->email,
+                'url' => route('users.show', $member->id),
+                'is_self' => $member->is($request->user()),
+                'disabled' => $member->isDisabled(),
+                'role' => $member->pivot->role,
+                'role_label' => SiteRole::label($member->pivot->role),
+                'added' => $member->pivot->created_at?->diffForHumans(),
+            ]),
         ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        return view('users.create');
+        return Inertia::render('users/create', [
+            'breadcrumbs' => [['label' => 'Users', 'url' => route('users.index')], ['label' => 'Add']],
+            'pageTitle' => 'Add user',
+            'pageDescription' => 'Give someone access to this site.',
+            'roles' => $this->roleOptions(),
+            'defaults' => ['role' => SiteRole::EDITOR],
+            'urls' => ['store' => route('users.store'), 'index' => route('users.index')],
+        ]);
     }
 
-    public function show(int $user): View
+    public function show(Request $request, int $user): Response
     {
         $member = $this->member($user);
 
-        return view('users.show', [
-            'member' => $member,
-            'role' => $member->pivot->role,
+        return Inertia::render('users/show', [
+            'breadcrumbs' => [['label' => 'Users', 'url' => route('users.index')], ['label' => $member->name]],
+            'pageTitle' => $member->name,
+            'pageDescription' => $member->email,
+            'member' => [
+                'id' => $member->id,
+                'name' => $member->name,
+                'email' => $member->email,
+                'disabled' => $member->isDisabled(),
+                'is_self' => $member->is($request->user()),
+                'role' => $member->pivot->role,
+                'role_label' => SiteRole::label($member->pivot->role),
+            ],
             'canEditAccount' => $this->canEditAccount($member) && $this->canTouch($member),
             'canChangeRole' => $this->actingAsOwner(),
             'canRemove' => $this->canTouch($member),
+            'roles' => $this->roleOptions(),
+            'urls' => [
+                'history' => route('history.index', ['type' => 'user', 'subject' => $member->id]),
+                'update' => route('users.update', $member->id),
+                'role' => route('users.role', $member->id),
+                'password' => route('users.password', $member->id),
+                'destroy' => route('users.destroy', $member->id),
+            ],
         ]);
     }
 
@@ -186,6 +226,14 @@ class UserController extends Controller
         toast('success', 'Member added.');
 
         return redirect()->route('users.show', $member->id)->with('shown_password', $shownPassword);
+    }
+
+    /**
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function roleOptions(): array
+    {
+        return collect(SiteRole::all())->map(fn ($role) => ['value' => $role, 'label' => SiteRole::label($role)])->all();
     }
 
     private function site(): Site
