@@ -15,9 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
  * doesn't exist (404).
  *
  * Must run after authentication and before route model binding, so that
- * bound models ({page:slug}) are resolved through SiteScope. It is also
- * registered as Livewire persistent middleware so component update requests
- * are placed inside the same site.
+ * bound models ({page:slug}) are resolved through SiteScope.
  */
 class SetCurrentSite
 {

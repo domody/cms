@@ -9,10 +9,12 @@ use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Site\CollectionController;
+use App\Http\Controllers\Site\CollectionEntryController;
 use App\Http\Controllers\Site\DashboardController as SiteDashboardController;
 use App\Http\Controllers\Site\HistoryController;
 use App\Http\Controllers\Site\MediaController;
 use App\Http\Controllers\Site\MediaFolderController;
+use App\Http\Controllers\Site\MediaPickerController;
 use App\Http\Controllers\Site\PageController;
 use App\Http\Controllers\Site\UserController as SiteUserController;
 use App\Http\Middleware\EnforceAcl;
@@ -81,6 +83,7 @@ Route::middleware(['auth', EnsureUserIsActive::class, EnforceAcl::class])->group
         Route::get('/pages', [PageController::class, 'index'])->name('pages.index');
         Route::get('/pages/{page:slug}', [PageController::class, 'show'])->name('pages.show');
         Route::get('/pages/{page:slug}/edit', [PageController::class, 'edit'])->name('pages.edit');
+        Route::post('/pages/{page:slug}', [PageController::class, 'update'])->name('pages.update');
 
         Route::get('/collections', [CollectionController::class, 'index'])->name('collections.index');
 
@@ -88,6 +91,16 @@ Route::middleware(['auth', EnsureUserIsActive::class, EnforceAcl::class])->group
             Route::get('/', 'show')->name('show');
             Route::get('/entries/create', 'create')->name('create');
             Route::get('/entries/{entry}/edit', 'edit')->name('edit');
+
+            Route::post('/reorder', [CollectionEntryController::class, 'reorder'])->name('reorder');
+            Route::post('/entries', [CollectionEntryController::class, 'store'])->name('entries.store');
+            Route::post('/entries/{entry}', [CollectionEntryController::class, 'update'])->name('entries.update');
+            Route::delete('/entries/{entry}', [CollectionEntryController::class, 'destroy'])->name('entries.destroy');
+        });
+
+        Route::prefix('media-picker')->name('media-picker.')->controller(MediaPickerController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
         });
 
         Route::prefix('media')->name('media.')->controller(MediaController::class)->group(function () {

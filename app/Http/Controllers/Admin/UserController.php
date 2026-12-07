@@ -11,28 +11,83 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class UserController extends Controller
 {
-    public function index(): View
+    public function index(): Response
     {
-        return view('admin.users.index', [
-            'users' => User::with('sites')->orderBy('name')->get(),
+        return Inertia::render('admin/users/index', [
+            'breadcrumbs' => [['label' => 'Admin'], ['label' => 'Users']],
+            'pageTitle' => 'Users',
+            'pageDescription' => 'Every user in the CMS.',
+            'users' => User::with('sites')->orderBy('name')->get()->map(function (User $user) {
+                $roles = $user->sites->map(fn ($site) => $site->pivot->role);
+                $distinctRoles = $roles->unique()->sortBy(fn ($role) => array_search($role, SiteRole::all()))->values();
+
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'url' => route('admin.users.show', $user),
+                    'disabled' => $user->isDisabled(),
+                    'site_count' => $user->sites->count(),
+                    'first_site' => $user->sites->first()?->name,
+                    'first_role' => $distinctRoles->first(),
+                    'first_role_label' => $distinctRoles->isEmpty() ? null : SiteRole::label($distinctRoles->first()),
+                    'distinct_role_count' => $distinctRoles->count(),
+                    'role_count' => $roles->count(),
+                ];
+            }),
         ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        return view('admin.users.create', [
-            'sites' => Site::orderBy('name')->get(),
+        return Inertia::render('admin/users/create', [
+            'breadcrumbs' => [
+                ['label' => 'Admin'],
+                ['label' => 'Users', 'url' => route('admin.users.index')],
+                ['label' => 'New'],
+            ],
+            'pageTitle' => 'New user',
+            'pageDescription' => 'Someone who can log in to the CMS.',
+            'sites' => Site::orderBy('name')->get()->map(fn (Site $site) => ['value' => (string) $site->id, 'label' => $site->name]),
+            'accessLevels' => collect(AccessLevel::all())->map(fn ($level) => ['value' => $level, 'label' => AccessLevel::label($level)]),
+            'roles' => collect(SiteRole::all())->map(fn ($role) => ['value' => $role, 'label' => SiteRole::label($role)]),
+            'defaults' => ['access_level' => AccessLevel::CUSTOMER, 'role' => SiteRole::EDITOR],
         ]);
     }
 
-    public function show(User $user): View
+    public function show(Request $request, User $user): Response
     {
-        return view('admin.users.show', [
-            'user' => $user->load('sites'),
+        $user->load('sites');
+
+        return Inertia::render('admin/users/show', [
+            'breadcrumbs' => [
+                ['label' => 'Admin'],
+                ['label' => 'Users', 'url' => route('admin.users.index')],
+                ['label' => $user->name],
+            ],
+            'pageTitle' => $user->name,
+            'pageDescription' => $user->email,
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'access_level' => $user->access_level,
+                'access_level_label' => AccessLevel::label($user->access_level),
+                'disabled' => $user->isDisabled(),
+                'is_self' => $user->is($request->user()),
+            ],
+            'sites' => $user->sites->map(fn (Site $site) => [
+                'id' => $site->id,
+                'name' => $site->name,
+                'url' => route('admin.sites.show', $site->slug),
+                'role' => $site->pivot->role,
+                'role_label' => SiteRole::label($site->pivot->role),
+            ]),
+            'accessLevels' => collect(AccessLevel::all())->map(fn ($level) => ['value' => $level, 'label' => AccessLevel::label($level)]),
         ]);
     }
 

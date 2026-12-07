@@ -3,13 +3,13 @@
 namespace App\Models;
 
 /**
- * A toast notification payload. Not persisted: it is either dispatched as a
- * browser event (Livewire) or flashed to the session (controllers).
+ * A toast notification payload. Not persisted: flashed to the session by the
+ * `toast()` helper and shared to the page as the `toasts` prop.
  */
 class Toast
 {
     /**
-     * Build the validated payload shared by the `toast()` helper and the Livewire trait.
+     * Build the validated payload used by the `toast()` helper.
      *
      * @return array{type: string, title: string|null, message: string, position: string}
      */
