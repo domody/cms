@@ -21,6 +21,8 @@ use App\Models\Site;
 use App\Models\SitePlan;
 use App\Models\SiteRole;
 use App\Models\User;
+use App\Notifications\InviteUser;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -30,6 +32,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -510,28 +514,148 @@ class SiteScopingTest extends TestCase
         $this->assertDatabaseMissing('pages', ['id' => $page->id]);
     }
 
-    public function test_an_admin_creates_a_user_on_a_site_and_the_generated_password_works_once_shown(): void
+    public function test_an_admin_invites_a_user_who_sets_a_password_once_and_signs_in(): void
     {
+        Notification::fake();
         $admin = User::factory()->admin()->create();
         $site = Site::factory()->create(['slug' => 'acme']);
 
-        $response = $this->actingAs($admin)->post('/admin/users', [
+        $this->actingAs($admin)->post('/admin/users', [
             'name' => 'Casey Client',
             'email' => 'casey@example.com',
             'access_level' => 'customer',
             'site_id' => $site->id,
             'role' => 'owner',
-        ])->assertSessionHas('shown_password');
+        ])->assertSessionHas('toasts');
 
-        $password = session('shown_password');
         $user = User::where('email', 'casey@example.com')->firstOrFail();
-
         $this->assertFalse($user->isAdmin());
         $this->assertSame('owner', $user->roleOn($site));
+        $this->assertNull($user->password);
+
+        Notification::assertSentTo($user, InviteUser::class, function (InviteUser $notification) use (&$token) {
+            $token = $notification->token;
+
+            return true;
+        });
 
         auth()->logout();
-        $this->post('/login', ['email' => 'casey@example.com', 'password' => $password])->assertRedirect();
+        $this->post('/login', ['email' => 'casey@example.com', 'password' => 'anything-at-all-1!'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $payload = ['token' => $token, 'email' => 'casey@example.com', 'password' => 'Sup3r-secret-pass!', 'password_confirmation' => 'Sup3r-secret-pass!'];
+        $this->post('/invite', $payload)->assertRedirect('/login');
+        $this->assertNotNull($user->refresh()->email_verified_at);
+        $this->assertSame(1, ActivityLog::withoutGlobalScopes()->where('event', 'invite_accepted')->count());
+
+        $this->post('/login', ['email' => 'casey@example.com', 'password' => 'Sup3r-secret-pass!'])->assertRedirect();
         $this->assertAuthenticatedAs($user);
+
+        // The link works once.
+        auth()->logout();
+        $this->post('/invite', $payload)->assertRedirect(route('invite.show', ['token' => $token, 'email' => 'casey@example.com']));
+        $this->get(route('invite.show', ['token' => $token, 'email' => 'casey@example.com']))
+            ->assertInertia(fn ($page) => $page->component('auth/set-password')->where('valid', false));
+    }
+
+    public function test_an_invite_link_expires_after_seven_days(): void
+    {
+        $user = User::factory()->invited()->create();
+        $token = Password::broker('invites')->createToken($user);
+        $url = route('invite.show', ['token' => $token, 'email' => $user->email]);
+
+        $this->travel(6)->days();
+        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page->where('valid', true));
+
+        $this->travel(2)->days();
+        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page->where('valid', false));
+        $this->post('/invite', ['token' => $token, 'email' => $user->email, 'password' => 'Sup3r-secret-pass!', 'password_confirmation' => 'Sup3r-secret-pass!'])
+            ->assertRedirect($url);
+        $this->assertNull($user->fresh()->password);
+    }
+
+    public function test_a_reset_token_cannot_be_used_as_an_invite_and_an_invite_cannot_be_used_to_reset(): void
+    {
+        $invited = User::factory()->invited()->create();
+        $active = User::factory()->create();
+        $new = ['password' => 'Sup3r-secret-pass!', 'password_confirmation' => 'Sup3r-secret-pass!'];
+
+        $resetToken = Password::broker()->createToken($active);
+        $this->post('/invite', ['token' => $resetToken, 'email' => $active->email] + $new);
+        $this->assertTrue(Hash::check('password', $active->fresh()->password));
+
+        $inviteToken = Password::broker('invites')->createToken($invited);
+        $this->post('/reset-password', ['token' => $inviteToken, 'email' => $invited->email] + $new);
+        $this->assertNull($invited->fresh()->password);
+
+        $this->get(route('password.reset', ['token' => $inviteToken, 'email' => $invited->email]))
+            ->assertInertia(fn ($page) => $page->where('valid', false));
+    }
+
+    public function test_disabled_users_cannot_accept_an_invite_or_reset_a_password(): void
+    {
+        Notification::fake();
+        $invited = User::factory()->invited()->create(['disabled_at' => now()]);
+        $active = User::factory()->create(['disabled_at' => now()]);
+        $new = ['password' => 'Sup3r-secret-pass!', 'password_confirmation' => 'Sup3r-secret-pass!'];
+
+        $this->post('/invite', ['token' => Password::broker('invites')->createToken($invited), 'email' => $invited->email] + $new);
+        $this->post('/reset-password', ['token' => Password::broker()->createToken($active), 'email' => $active->email] + $new);
+        $this->post('/forgot-password', ['email' => $active->email]);
+
+        $this->assertNull($invited->fresh()->password);
+        $this->assertTrue(Hash::check('password', $active->fresh()->password));
+        Notification::assertNothingSent();
+    }
+
+    public function test_forgot_password_answers_the_same_for_unknown_invited_and_known_emails(): void
+    {
+        Notification::fake();
+        $known = User::factory()->create(['email' => 'known@example.com']);
+        $invited = User::factory()->invited()->create(['email' => 'invited@example.com']);
+
+        $answers = collect(['known@example.com', 'invited@example.com', 'nobody@example.com'])->map(function (string $email) {
+            $this->post('/forgot-password', ['email' => $email])->assertRedirect('/login');
+
+            return collect(session('toasts'))->last()['message'];
+        });
+
+        $this->assertCount(1, $answers->unique());
+        Notification::assertSentTo($known, ResetPassword::class);
+        Notification::assertNotSentTo($invited, ResetPassword::class);
+    }
+
+    public function test_a_reset_link_sets_a_new_password_with_the_password_rules(): void
+    {
+        $user = User::factory()->create();
+        $token = Password::broker()->createToken($user);
+        $payload = ['token' => $token, 'email' => $user->email];
+
+        foreach (['short1!', 'no-number-in-here!', 'NoSymbolsHere1234', 'a'] as $weak) {
+            $this->post('/reset-password', $payload + ['password' => $weak, 'password_confirmation' => $weak])->assertSessionHasErrors('password');
+        }
+        $this->assertTrue(Hash::check('password', $user->fresh()->password));
+
+        $this->post('/reset-password', $payload + ['password' => 'Brand-new-pass-1!', 'password_confirmation' => 'Brand-new-pass-1!'])->assertRedirect('/login');
+        $this->assertTrue(Hash::check('Brand-new-pass-1!', $user->fresh()->password));
+    }
+
+    public function test_changing_a_password_signs_out_other_sessions(): void
+    {
+        $user = User::factory()->memberOf(Site::factory()->create())->create();
+
+        $this->actingAs($user)->withSession(['password_hash_web' => $user->password])->get('/account')->assertOk();
+        $this->actingAs($user)->withSession(['password_hash_web' => 'a-hash-from-before-the-change'])->get('/account')->assertRedirect('/login');
+    }
+
+    public function test_a_user_with_no_password_cannot_sign_in(): void
+    {
+        User::factory()->invited()->create(['email' => 'pending@example.com']);
+
+        foreach (['', 'anything', 'null'] as $guess) {
+            $this->post('/login', ['email' => 'pending@example.com', 'password' => $guess ?: 'x'])->assertSessionHasErrors('email');
+        }
+        $this->assertGuest();
     }
 
     public function test_access_level_cannot_be_mass_assigned_through_the_user_form_by_a_customer(): void
@@ -590,6 +714,7 @@ class SiteScopingTest extends TestCase
 
         $token = $site->tokens()->where('name', 'Prod')->firstOrFail();
         app('auth')->forgetGuards();
+        app('auth')->shouldUse('web'); // the token calls above left sanctum as the default guard, which one request never does
         $this->actingAs($admin)->delete("/admin/sites/other/tokens/{$token->id}")->assertNotFound();
         $this->actingAs($admin)->delete("/admin/sites/acme/tokens/{$token->id}")->assertRedirect();
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => $token->id]);
@@ -600,14 +725,14 @@ class SiteScopingTest extends TestCase
         $user = User::factory()->memberOf(Site::factory()->create())->create();
 
         $this->actingAs($user)
-            ->post('/account', ['current_password' => 'wrong', 'password' => 'new-password-1', 'password_confirmation' => 'new-password-1'])
+            ->post('/account', ['current_password' => 'wrong', 'password' => 'New-password-12!', 'password_confirmation' => 'New-password-12!'])
             ->assertSessionHasErrors('current_password');
 
         $this->actingAs($user)
-            ->post('/account', ['current_password' => 'password', 'password' => 'new-password-1', 'password_confirmation' => 'new-password-1'])
+            ->post('/account', ['current_password' => 'password', 'password' => 'New-password-12!', 'password_confirmation' => 'New-password-12!'])
             ->assertRedirect('/account');
 
-        $this->assertTrue(Hash::check('new-password-1', $user->refresh()->password));
+        $this->assertTrue(Hash::check('New-password-12!', $user->refresh()->password));
         $this->actingAs($user)->get('/account')->assertOk();
     }
 
@@ -835,7 +960,7 @@ class SiteScopingTest extends TestCase
 
         $this->actingAs($owner)->get('/own/users')->assertOk()->assertSee($mine->email)->assertDontSee($foreign->email);
         $this->actingAs($owner)->get("/own/users/{$mine->id}")->assertOk()->assertSee($mine->email);
-        $this->actingAs($owner)->get('/own/users/create')->assertOk();
+        $this->actingAs($owner)->get('/own/users/create')->assertNotFound(); // site-side adding is off in config/acl.php
         $this->actingAs($owner)->get("/own/users/{$foreign->id}")->assertNotFound();
         $this->actingAs($owner)->post("/own/users/{$foreign->id}/role", ['role' => SiteRole::OWNER])->assertNotFound();
         $this->actingAs($owner)->delete("/own/users/{$foreign->id}")->assertNotFound();
@@ -844,25 +969,22 @@ class SiteScopingTest extends TestCase
         $this->assertSame('Renamed', $mine->refresh()->name);
     }
 
-    public function test_a_customer_adds_new_and_existing_users_and_cannot_edit_shared_accounts(): void
+    public function test_a_customer_cannot_add_users_or_set_passwords_and_cannot_edit_shared_accounts(): void
     {
         $site = Site::factory()->create(['slug' => 'own']);
         $other = Site::factory()->create(['slug' => 'elsewhere']);
         $owner = User::factory()->memberOf($site, SiteRole::OWNER)->create();
         $shared = User::factory()->memberOf($other)->create(['name' => 'Shared Person']);
+        $shared->sites()->attach($site->id, ['role' => SiteRole::ADMIN]);
+        $hash = $shared->password;
 
-        $this->actingAs($owner)->post('/own/users', ['name' => 'New Person', 'email' => 'new@example.com', 'role' => SiteRole::EDITOR])
-            ->assertSessionHas('shown_password');
-        $new = User::where('email', 'new@example.com')->firstOrFail();
-        $this->assertSame(SiteRole::EDITOR, $new->roleOn($site));
-        $this->assertFalse($new->isAdmin());
-
-        $this->actingAs($owner)->post('/own/users', ['name' => 'Ignored', 'email' => $shared->email, 'role' => SiteRole::ADMIN])->assertRedirect();
-        $this->assertSame(SiteRole::ADMIN, $shared->roleOn($site));
-        $this->assertSame('Shared Person', $shared->refresh()->name);
+        // Adding people and setting passwords is admin-only for now (config/acl.php).
+        $this->actingAs($owner)->post('/own/users', ['name' => 'New Person', 'email' => 'new@example.com', 'role' => SiteRole::EDITOR])->assertNotFound();
+        $this->assertDatabaseMissing('users', ['email' => 'new@example.com']);
+        $this->actingAs($owner)->post("/own/users/{$shared->id}/password", ['password' => 'New-password-12!'])->assertNotFound();
+        $this->assertSame($hash, $shared->fresh()->password);
 
         $this->actingAs($owner)->post("/own/users/{$shared->id}", ['name' => 'Hijacked', 'email' => 'x@example.com'])->assertForbidden();
-        $this->actingAs($owner)->post("/own/users/{$shared->id}/password", ['password' => 'new-password-1'])->assertForbidden();
 
         $this->actingAs($owner)->delete("/own/users/{$shared->id}")->assertRedirect();
         $this->assertNull($shared->roleOn($site));
@@ -992,15 +1114,11 @@ class SiteScopingTest extends TestCase
         $owner = User::factory()->memberOf($site, SiteRole::OWNER)->create();
         $admin = User::factory()->memberOf($site, SiteRole::ADMIN)->create();
 
-        $this->actingAs($admin)->post('/own/users', ['name' => 'Boss', 'email' => 'boss@example.com', 'role' => SiteRole::OWNER])
-            ->assertSessionHasErrors('role');
+        $this->actingAs($admin)->post('/own/users', ['name' => 'Boss', 'email' => 'boss@example.com', 'role' => SiteRole::OWNER])->assertNotFound();
         $this->assertDatabaseMissing('users', ['email' => 'boss@example.com']);
 
         $this->actingAs($admin)->post("/own/users/{$owner->id}", ['name' => 'Hijack', 'email' => 'h@example.com'])->assertForbidden();
-        $this->actingAs($admin)->post("/own/users/{$owner->id}/password", ['password' => 'new-password-1'])->assertForbidden();
-
-        $this->actingAs($admin)->post('/own/users', ['name' => 'Ed', 'email' => 'ed@example.com', 'role' => SiteRole::EDITOR])->assertRedirect();
-        $this->assertSame(SiteRole::EDITOR, User::where('email', 'ed@example.com')->firstOrFail()->roleOn($site));
+        $this->actingAs($admin)->post("/own/users/{$owner->id}/password", ['password' => 'New-password-12!'])->assertNotFound();
     }
 
     public function test_deleting_an_entry_in_the_list_needs_an_admin_or_owner(): void

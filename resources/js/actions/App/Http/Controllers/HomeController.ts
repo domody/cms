@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
 const HomeController = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ HomeController.definition = {
 
 /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
 HomeController.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ HomeController.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
 HomeController.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ HomeController.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
 HomeController.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ HomeController.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
 
     /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
     const HomeControllerForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ HomeController.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
 
             /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
         HomeControllerForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ HomeController.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
         })
             /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
         HomeControllerForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

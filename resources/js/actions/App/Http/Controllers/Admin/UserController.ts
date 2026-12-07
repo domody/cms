@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\Admin\UserController::index
- * @see app/Http/Controllers/Admin/UserController.php:19
+ * @see app/Http/Controllers/Admin/UserController.php:20
  * @route '/admin/users'
  */
 export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ index.definition = {
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::index
- * @see app/Http/Controllers/Admin/UserController.php:19
+ * @see app/Http/Controllers/Admin/UserController.php:20
  * @route '/admin/users'
  */
 index.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ index.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::index
- * @see app/Http/Controllers/Admin/UserController.php:19
+ * @see app/Http/Controllers/Admin/UserController.php:20
  * @route '/admin/users'
  */
 index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Admin\UserController::index
- * @see app/Http/Controllers/Admin/UserController.php:19
+ * @see app/Http/Controllers/Admin/UserController.php:20
  * @route '/admin/users'
  */
 index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Admin\UserController::index
- * @see app/Http/Controllers/Admin/UserController.php:19
+ * @see app/Http/Controllers/Admin/UserController.php:20
  * @route '/admin/users'
  */
     const indexForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Admin\UserController::index
- * @see app/Http/Controllers/Admin/UserController.php:19
+ * @see app/Http/Controllers/Admin/UserController.php:20
  * @route '/admin/users'
  */
         indexForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Admin\UserController::index
- * @see app/Http/Controllers/Admin/UserController.php:19
+ * @see app/Http/Controllers/Admin/UserController.php:20
  * @route '/admin/users'
  */
         indexForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\Admin\UserController::create
- * @see app/Http/Controllers/Admin/UserController.php:45
+ * @see app/Http/Controllers/Admin/UserController.php:46
  * @route '/admin/users/create'
  */
 export const create = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -94,7 +94,7 @@ create.definition = {
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::create
- * @see app/Http/Controllers/Admin/UserController.php:45
+ * @see app/Http/Controllers/Admin/UserController.php:46
  * @route '/admin/users/create'
  */
 create.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ create.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::create
- * @see app/Http/Controllers/Admin/UserController.php:45
+ * @see app/Http/Controllers/Admin/UserController.php:46
  * @route '/admin/users/create'
  */
 create.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -112,7 +112,7 @@ create.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Admin\UserController::create
- * @see app/Http/Controllers/Admin/UserController.php:45
+ * @see app/Http/Controllers/Admin/UserController.php:46
  * @route '/admin/users/create'
  */
 create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -122,7 +122,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Admin\UserController::create
- * @see app/Http/Controllers/Admin/UserController.php:45
+ * @see app/Http/Controllers/Admin/UserController.php:46
  * @route '/admin/users/create'
  */
     const createForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -132,7 +132,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Admin\UserController::create
- * @see app/Http/Controllers/Admin/UserController.php:45
+ * @see app/Http/Controllers/Admin/UserController.php:46
  * @route '/admin/users/create'
  */
         createForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -141,7 +141,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Admin\UserController::create
- * @see app/Http/Controllers/Admin/UserController.php:45
+ * @see app/Http/Controllers/Admin/UserController.php:46
  * @route '/admin/users/create'
  */
         createForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -157,7 +157,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     create.form = createForm
 /**
 * @see \App\Http\Controllers\Admin\UserController::store
- * @see app/Http/Controllers/Admin/UserController.php:94
+ * @see app/Http/Controllers/Admin/UserController.php:96
  * @route '/admin/users'
  */
 export const store = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -172,7 +172,7 @@ store.definition = {
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::store
- * @see app/Http/Controllers/Admin/UserController.php:94
+ * @see app/Http/Controllers/Admin/UserController.php:96
  * @route '/admin/users'
  */
 store.url = (options?: RouteQueryOptions) => {
@@ -181,7 +181,7 @@ store.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::store
- * @see app/Http/Controllers/Admin/UserController.php:94
+ * @see app/Http/Controllers/Admin/UserController.php:96
  * @route '/admin/users'
  */
 store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -191,7 +191,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\Admin\UserController::store
- * @see app/Http/Controllers/Admin/UserController.php:94
+ * @see app/Http/Controllers/Admin/UserController.php:96
  * @route '/admin/users'
  */
     const storeForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -201,7 +201,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\Admin\UserController::store
- * @see app/Http/Controllers/Admin/UserController.php:94
+ * @see app/Http/Controllers/Admin/UserController.php:96
  * @route '/admin/users'
  */
         storeForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -212,7 +212,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     store.form = storeForm
 /**
 * @see \App\Http\Controllers\Admin\UserController::show
- * @see app/Http/Controllers/Admin/UserController.php:62
+ * @see app/Http/Controllers/Admin/UserController.php:63
  * @route '/admin/users/{user}'
  */
 export const show = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -227,7 +227,7 @@ show.definition = {
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::show
- * @see app/Http/Controllers/Admin/UserController.php:62
+ * @see app/Http/Controllers/Admin/UserController.php:63
  * @route '/admin/users/{user}'
  */
 show.url = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -260,7 +260,7 @@ show.url = (args: { user: number | { id: number } } | [user: number | { id: numb
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::show
- * @see app/Http/Controllers/Admin/UserController.php:62
+ * @see app/Http/Controllers/Admin/UserController.php:63
  * @route '/admin/users/{user}'
  */
 show.get = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -269,7 +269,7 @@ show.get = (args: { user: number | { id: number } } | [user: number | { id: numb
 })
 /**
 * @see \App\Http\Controllers\Admin\UserController::show
- * @see app/Http/Controllers/Admin/UserController.php:62
+ * @see app/Http/Controllers/Admin/UserController.php:63
  * @route '/admin/users/{user}'
  */
 show.head = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -279,7 +279,7 @@ show.head = (args: { user: number | { id: number } } | [user: number | { id: num
 
     /**
 * @see \App\Http\Controllers\Admin\UserController::show
- * @see app/Http/Controllers/Admin/UserController.php:62
+ * @see app/Http/Controllers/Admin/UserController.php:63
  * @route '/admin/users/{user}'
  */
     const showForm = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -289,7 +289,7 @@ show.head = (args: { user: number | { id: number } } | [user: number | { id: num
 
             /**
 * @see \App\Http\Controllers\Admin\UserController::show
- * @see app/Http/Controllers/Admin/UserController.php:62
+ * @see app/Http/Controllers/Admin/UserController.php:63
  * @route '/admin/users/{user}'
  */
         showForm.get = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -298,7 +298,7 @@ show.head = (args: { user: number | { id: number } } | [user: number | { id: num
         })
             /**
 * @see \App\Http\Controllers\Admin\UserController::show
- * @see app/Http/Controllers/Admin/UserController.php:62
+ * @see app/Http/Controllers/Admin/UserController.php:63
  * @route '/admin/users/{user}'
  */
         showForm.head = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -314,7 +314,7 @@ show.head = (args: { user: number | { id: number } } | [user: number | { id: num
     show.form = showForm
 /**
 * @see \App\Http\Controllers\Admin\UserController::update
- * @see app/Http/Controllers/Admin/UserController.php:99
+ * @see app/Http/Controllers/Admin/UserController.php:101
  * @route '/admin/users/{user}'
  */
 export const update = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -329,7 +329,7 @@ update.definition = {
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::update
- * @see app/Http/Controllers/Admin/UserController.php:99
+ * @see app/Http/Controllers/Admin/UserController.php:101
  * @route '/admin/users/{user}'
  */
 update.url = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -362,7 +362,7 @@ update.url = (args: { user: number | { id: number } } | [user: number | { id: nu
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::update
- * @see app/Http/Controllers/Admin/UserController.php:99
+ * @see app/Http/Controllers/Admin/UserController.php:101
  * @route '/admin/users/{user}'
  */
 update.post = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -372,7 +372,7 @@ update.post = (args: { user: number | { id: number } } | [user: number | { id: n
 
     /**
 * @see \App\Http\Controllers\Admin\UserController::update
- * @see app/Http/Controllers/Admin/UserController.php:99
+ * @see app/Http/Controllers/Admin/UserController.php:101
  * @route '/admin/users/{user}'
  */
     const updateForm = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -382,7 +382,7 @@ update.post = (args: { user: number | { id: number } } | [user: number | { id: n
 
             /**
 * @see \App\Http\Controllers\Admin\UserController::update
- * @see app/Http/Controllers/Admin/UserController.php:99
+ * @see app/Http/Controllers/Admin/UserController.php:101
  * @route '/admin/users/{user}'
  */
         updateForm.post = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -393,7 +393,7 @@ update.post = (args: { user: number | { id: number } } | [user: number | { id: n
     update.form = updateForm
 /**
 * @see \App\Http\Controllers\Admin\UserController::resetPassword
- * @see app/Http/Controllers/Admin/UserController.php:108
+ * @see app/Http/Controllers/Admin/UserController.php:109
  * @route '/admin/users/{user}/password'
  */
 export const resetPassword = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -408,7 +408,7 @@ resetPassword.definition = {
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::resetPassword
- * @see app/Http/Controllers/Admin/UserController.php:108
+ * @see app/Http/Controllers/Admin/UserController.php:109
  * @route '/admin/users/{user}/password'
  */
 resetPassword.url = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -441,7 +441,7 @@ resetPassword.url = (args: { user: number | { id: number } } | [user: number | {
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::resetPassword
- * @see app/Http/Controllers/Admin/UserController.php:108
+ * @see app/Http/Controllers/Admin/UserController.php:109
  * @route '/admin/users/{user}/password'
  */
 resetPassword.post = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -451,7 +451,7 @@ resetPassword.post = (args: { user: number | { id: number } } | [user: number | 
 
     /**
 * @see \App\Http\Controllers\Admin\UserController::resetPassword
- * @see app/Http/Controllers/Admin/UserController.php:108
+ * @see app/Http/Controllers/Admin/UserController.php:109
  * @route '/admin/users/{user}/password'
  */
     const resetPasswordForm = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -461,7 +461,7 @@ resetPassword.post = (args: { user: number | { id: number } } | [user: number | 
 
             /**
 * @see \App\Http\Controllers\Admin\UserController::resetPassword
- * @see app/Http/Controllers/Admin/UserController.php:108
+ * @see app/Http/Controllers/Admin/UserController.php:109
  * @route '/admin/users/{user}/password'
  */
         resetPasswordForm.post = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -471,8 +471,87 @@ resetPassword.post = (args: { user: number | { id: number } } | [user: number | 
     
     resetPassword.form = resetPasswordForm
 /**
+* @see \App\Http\Controllers\Admin\UserController::resendInvite
+ * @see app/Http/Controllers/Admin/UserController.php:136
+ * @route '/admin/users/{user}/invite'
+ */
+export const resendInvite = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: resendInvite.url(args, options),
+    method: 'post',
+})
+
+resendInvite.definition = {
+    methods: ["post"],
+    url: '/admin/users/{user}/invite',
+} satisfies RouteDefinition<["post"]>
+
+/**
+* @see \App\Http\Controllers\Admin\UserController::resendInvite
+ * @see app/Http/Controllers/Admin/UserController.php:136
+ * @route '/admin/users/{user}/invite'
+ */
+resendInvite.url = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
+    if (typeof args === 'string' || typeof args === 'number') {
+        args = { user: args }
+    }
+
+            if (typeof args === 'object' && !Array.isArray(args) && 'id' in args) {
+            args = { user: args.id }
+        }
+    
+    if (Array.isArray(args)) {
+        args = {
+                    user: args[0],
+                }
+    }
+
+    args = applyUrlDefaults(args)
+
+    const parsedArgs = {
+                        user: typeof args.user === 'object'
+                ? args.user.id
+                : args.user,
+                }
+
+    return resendInvite.definition.url
+            .replace('{user}', parsedArgs.user.toString())
+            .replace(/\/+$/, '') + queryParams(options)
+}
+
+/**
+* @see \App\Http\Controllers\Admin\UserController::resendInvite
+ * @see app/Http/Controllers/Admin/UserController.php:136
+ * @route '/admin/users/{user}/invite'
+ */
+resendInvite.post = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: resendInvite.url(args, options),
+    method: 'post',
+})
+
+    /**
+* @see \App\Http\Controllers\Admin\UserController::resendInvite
+ * @see app/Http/Controllers/Admin/UserController.php:136
+ * @route '/admin/users/{user}/invite'
+ */
+    const resendInviteForm = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+        action: resendInvite.url(args, options),
+        method: 'post',
+    })
+
+            /**
+* @see \App\Http\Controllers\Admin\UserController::resendInvite
+ * @see app/Http/Controllers/Admin/UserController.php:136
+ * @route '/admin/users/{user}/invite'
+ */
+        resendInviteForm.post = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+            action: resendInvite.url(args, options),
+            method: 'post',
+        })
+    
+    resendInvite.form = resendInviteForm
+/**
 * @see \App\Http\Controllers\Admin\UserController::toggleDisabled
- * @see app/Http/Controllers/Admin/UserController.php:126
+ * @see app/Http/Controllers/Admin/UserController.php:149
  * @route '/admin/users/{user}/disabled'
  */
 export const toggleDisabled = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -487,7 +566,7 @@ toggleDisabled.definition = {
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::toggleDisabled
- * @see app/Http/Controllers/Admin/UserController.php:126
+ * @see app/Http/Controllers/Admin/UserController.php:149
  * @route '/admin/users/{user}/disabled'
  */
 toggleDisabled.url = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -520,7 +599,7 @@ toggleDisabled.url = (args: { user: number | { id: number } } | [user: number | 
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::toggleDisabled
- * @see app/Http/Controllers/Admin/UserController.php:126
+ * @see app/Http/Controllers/Admin/UserController.php:149
  * @route '/admin/users/{user}/disabled'
  */
 toggleDisabled.post = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -530,7 +609,7 @@ toggleDisabled.post = (args: { user: number | { id: number } } | [user: number |
 
     /**
 * @see \App\Http\Controllers\Admin\UserController::toggleDisabled
- * @see app/Http/Controllers/Admin/UserController.php:126
+ * @see app/Http/Controllers/Admin/UserController.php:149
  * @route '/admin/users/{user}/disabled'
  */
     const toggleDisabledForm = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -540,7 +619,7 @@ toggleDisabled.post = (args: { user: number | { id: number } } | [user: number |
 
             /**
 * @see \App\Http\Controllers\Admin\UserController::toggleDisabled
- * @see app/Http/Controllers/Admin/UserController.php:126
+ * @see app/Http/Controllers/Admin/UserController.php:149
  * @route '/admin/users/{user}/disabled'
  */
         toggleDisabledForm.post = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -551,7 +630,7 @@ toggleDisabled.post = (args: { user: number | { id: number } } | [user: number |
     toggleDisabled.form = toggleDisabledForm
 /**
 * @see \App\Http\Controllers\Admin\UserController::destroy
- * @see app/Http/Controllers/Admin/UserController.php:141
+ * @see app/Http/Controllers/Admin/UserController.php:164
  * @route '/admin/users/{user}'
  */
 export const destroy = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -566,7 +645,7 @@ destroy.definition = {
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::destroy
- * @see app/Http/Controllers/Admin/UserController.php:141
+ * @see app/Http/Controllers/Admin/UserController.php:164
  * @route '/admin/users/{user}'
  */
 destroy.url = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -599,7 +678,7 @@ destroy.url = (args: { user: number | { id: number } } | [user: number | { id: n
 
 /**
 * @see \App\Http\Controllers\Admin\UserController::destroy
- * @see app/Http/Controllers/Admin/UserController.php:141
+ * @see app/Http/Controllers/Admin/UserController.php:164
  * @route '/admin/users/{user}'
  */
 destroy.delete = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -609,7 +688,7 @@ destroy.delete = (args: { user: number | { id: number } } | [user: number | { id
 
     /**
 * @see \App\Http\Controllers\Admin\UserController::destroy
- * @see app/Http/Controllers/Admin/UserController.php:141
+ * @see app/Http/Controllers/Admin/UserController.php:164
  * @route '/admin/users/{user}'
  */
     const destroyForm = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -624,7 +703,7 @@ destroy.delete = (args: { user: number | { id: number } } | [user: number | { id
 
             /**
 * @see \App\Http\Controllers\Admin\UserController::destroy
- * @see app/Http/Controllers/Admin/UserController.php:141
+ * @see app/Http/Controllers/Admin/UserController.php:164
  * @route '/admin/users/{user}'
  */
         destroyForm.delete = (args: { user: number | { id: number } } | [user: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -638,6 +717,6 @@ destroy.delete = (args: { user: number | { id: number } } | [user: number | { id
         })
     
     destroy.form = destroyForm
-const UserController = { index, create, store, show, update, resetPassword, toggleDisabled, destroy }
+const UserController = { index, create, store, show, update, resetPassword, resendInvite, toggleDisabled, destroy }
 
 export default UserController

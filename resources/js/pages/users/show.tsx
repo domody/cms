@@ -2,6 +2,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Clock01Icon } from '@hugeicons/core-free-icons';
 import { Callout } from '@/components/callout';
+import { ComingSoon } from '@/components/coming-soon';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormSelect, type Option } from '@/components/form-select';
 import { OneTimeSecret } from '@/components/one-time-secret';
@@ -35,7 +36,6 @@ export default function Show({ member, canEditAccount, canChangeRole, canRemove,
 
     const role = useForm({ role: member.role });
     const details = useForm({ name: member.name, email: member.email });
-    const reset = useForm({ password: '' });
 
     return (
         <>
@@ -156,30 +156,15 @@ export default function Show({ member, canEditAccount, canChangeRole, canRemove,
                                     // Submitting goes through the confirm dialog only; Enter in the field does nothing.
                                     onSubmit={(event) => event.preventDefault()}
                                 >
-                                    <Field className="min-w-48 flex-1" data-invalid={!!reset.errors.password}>
+                                    <Field className="min-w-48 flex-1">
                                         <FieldLabel htmlFor="reset_password">New password</FieldLabel>
-                                        <Input
-                                            id="reset_password"
-                                            type="password"
-                                            minLength={8}
-                                            autoComplete="new-password"
-                                            placeholder="Leave blank to generate one"
-                                            value={reset.data.password}
-                                            onChange={(event) => reset.setData('password', event.target.value)}
-                                            aria-invalid={!!reset.errors.password}
-                                        />
-                                        {reset.errors.password && <FieldError>{reset.errors.password}</FieldError>}
+                                        <Input id="reset_password" type="password" disabled />
                                     </Field>
-                                    <ConfirmDialog
-                                        trigger={
-                                            <Button type="button" variant="outline">
-                                                Reset password
-                                            </Button>
-                                        }
-                                        title={`Set a new password for ${member.name}?`}
-                                        confirmLabel="Reset password"
-                                        onConfirm={() => reset.post(urls.password, { onSuccess: () => reset.reset() })}
-                                    />
+                                    <ComingSoon>
+                                        <Button type="button" variant="outline" disabled>
+                                            Reset password
+                                        </Button>
+                                    </ComingSoon>
                                 </form>
                             </CardContent>
                         </Card>

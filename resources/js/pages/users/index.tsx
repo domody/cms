@@ -1,12 +1,13 @@
 import { Head } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Add01Icon } from '@hugeicons/core-free-icons';
+import { ComingSoon } from '@/components/coming-soon';
 import { EmptyState } from '@/components/empty-state';
 import { LinkRow } from '@/components/link-row';
 import { PageActions } from '@/components/page-actions';
 import { RoleBadge } from '@/components/role-badge';
 import { Badge } from '@/components/ui/badge';
-import { buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 type Member = {
@@ -21,21 +22,24 @@ type Member = {
     added: string | null;
 };
 
-function AddUser({ href }: { href: string }) {
+// Site-side invites are not open yet: only platform admins add users, from the admin area.
+function AddUser() {
     return (
-        <a href={href} className={buttonVariants()}>
-            <HugeiconsIcon icon={Add01Icon} data-icon="inline-start" aria-hidden="true" />
-            Add user
-        </a>
+        <ComingSoon>
+            <Button disabled>
+                <HugeiconsIcon icon={Add01Icon} data-icon="inline-start" aria-hidden="true" />
+                Add user
+            </Button>
+        </ComingSoon>
     );
 }
 
-export default function Index({ members, createUrl }: { members: Member[]; createUrl: string }) {
+export default function Index({ members }: { members: Member[] }) {
     return (
         <>
             <Head title="Users" />
             <PageActions>
-                <AddUser href={createUrl} />
+                <AddUser />
             </PageActions>
 
             <div className="overflow-hidden rounded-xl ring-1 ring-border">
@@ -52,11 +56,7 @@ export default function Index({ members, createUrl }: { members: Member[]; creat
                         {members.length === 0 && (
                             <TableRow>
                                 <TableCell colSpan={4}>
-                                    <EmptyState
-                                        figure="keyboard"
-                                        title="No users yet"
-                                        actions={<AddUser href={createUrl} />}
-                                    >
+                                    <EmptyState figure="keyboard" title="No users yet" actions={<AddUser />}>
                                         Get started and invite your first team member.
                                     </EmptyState>
                                 </TableCell>

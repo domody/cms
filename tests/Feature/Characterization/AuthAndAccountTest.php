@@ -106,9 +106,9 @@ class AuthAndAccountTest extends CharacterizationTestCase
         $this->post('/logout')->assertRedirect('/login');
     }
 
-    public function test_a_customer_without_a_site_gets_a_403_at_the_root_and_an_admin_goes_to_the_admin_area(): void
+    public function test_a_customer_without_a_site_sees_the_empty_state_at_the_root_and_an_admin_goes_to_the_admin_area(): void
     {
-        $this->actingAs(User::factory()->create())->get('/')->assertForbidden();
+        $this->actingAs(User::factory()->create())->get('/')->assertOk()->assertInertia(fn ($page) => $page->component('auth/no-site'));
 
         $this->actingAs($this->admin())->get('/')->assertRedirect('/admin/dashboard');
     }
@@ -130,12 +130,12 @@ class AuthAndAccountTest extends CharacterizationTestCase
 
         $this->actingAs($user)->post('/account', [
             'current_password' => 'password',
-            'password' => 'a-new-password',
-            'password_confirmation' => 'a-new-password',
+            'password' => 'A-new-password-1!',
+            'password_confirmation' => 'A-new-password-1!',
         ])->assertRedirect('/account');
 
         $this->assertToast('success', 'Password updated.');
-        $this->assertTrue(Hash::check('a-new-password', $user->fresh()->password));
+        $this->assertTrue(Hash::check('A-new-password-1!', $user->fresh()->password));
     }
 
     public function test_the_account_page_validates_the_password_change(): void

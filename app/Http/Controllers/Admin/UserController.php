@@ -9,10 +9,11 @@ use App\Models\SiteRole;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class UserController extends Controller
 {
@@ -30,7 +31,7 @@ class UserController extends Controller
                     'id' => $user->id,
                     'name' => $user->name,
                     'url' => route('admin.users.show', $user),
-                    'disabled' => $user->isDisabled(),
+                    'status' => $user->status(),
                     'site_count' => $user->sites->count(),
                     'first_site' => $user->sites->first()?->name,
                     'first_role' => $distinctRoles->first(),
@@ -78,6 +79,7 @@ class UserController extends Controller
                 'access_level' => $user->access_level,
                 'access_level_label' => AccessLevel::label($user->access_level),
                 'disabled' => $user->isDisabled(),
+                'status' => $user->status(),
                 'is_self' => $user->is($request->user()),
             ],
             'sites' => $user->sites->map(fn (Site $site) => [
@@ -102,22 +104,43 @@ class UserController extends Controller
     }
 
     /**
-     * Set a new password for the user. Left blank, one is generated and shown
-     * once on the next page, so the admin can pass it on.
+     * Email an active user a link to choose a new password.
      */
-    public function resetPassword(Request $request, User $user): RedirectResponse
+    public function resetPassword(User $user): RedirectResponse
     {
-        $data = $request->validate([
-            'password' => ['nullable', 'string', 'min:8', 'max:255'],
-        ]);
+        abort_if($user->isInvited(), 422, 'They have not accepted their invitation yet. Resend the invite instead.');
+        abort_if($user->isDisabled(), 422, 'Enable this user before sending a reset link.');
 
-        $password = filled($data['password'] ?? null) ? $data['password'] : Str::password(16, symbols: false);
+        try {
+            $status = Password::sendResetLink(['email' => $user->email]);
+        } catch (TransportExceptionInterface $e) {
+            report($e);
+            $status = null;
+        }
 
-        $user->forceFill(['password' => $password])->save();
+        if ($status === Password::RESET_LINK_SENT) {
+            $user->recordAccountEvent('password_reset_requested');
+            toast('success', "Reset link sent to {$user->email}.");
+        } elseif ($status === Password::RESET_THROTTLED) {
+            toast('error', 'A link was just sent. Wait a minute before sending another.');
+        } else {
+            toast('error', 'The reset email could not be sent. Try again shortly.');
+        }
 
-        return redirect()
-            ->route('admin.users.show', $user)
-            ->with('shown_password', $password);
+        return redirect()->route('admin.users.show', $user);
+    }
+
+    /**
+     * Send a fresh invitation (the old link stops working) to someone who has not set a password.
+     */
+    public function resendInvite(User $user): RedirectResponse
+    {
+        abort_if(! $user->isInvited(), 422, 'They have already set a password.');
+        abort_if($user->isDisabled(), 422, 'Enable this user before sending an invitation.');
+
+        $this->sendInvite($user, 'invite_resent');
+
+        return redirect()->route('admin.users.show', $user);
     }
 
     /**
@@ -150,16 +173,40 @@ class UserController extends Controller
     }
 
     /**
-     * Validate and save a user. On create the user can be added to a site and
-     * given a password (generated and shown once when left blank).
+     * Email the invitation. The user is already saved, so a mail failure is a
+     * toast, not an error: "Resend invite" tries again.
+     */
+    private function sendInvite(User $user, string $event): void
+    {
+        try {
+            $user->invite();
+            $user->recordAccountEvent($event);
+            toast('success', "Invitation sent to {$user->email}.");
+        } catch (TransportExceptionInterface $e) {
+            report($e);
+            toast('error', "{$user->name} was saved, but the invitation email could not be sent. Use Resend invite to try again.");
+        }
+    }
+
+    /**
+     * Validate and save a user. A new user has no password: they are emailed
+     * an invitation (and can be added to a site at the same time).
      */
     private function processPost(Request $request, ?User $user = null): RedirectResponse
     {
+        // Adding someone who never accepted just sends them a fresh invitation, so a
+        // lapsed link can't leave the admin stuck on "email already taken". Their
+        // existing name, access level and sites are left alone.
+        if ($user === null && ($pending = User::pendingInvite((string) $request->input('email'))) !== null) {
+            $this->sendInvite($pending, 'invite_resent');
+
+            return redirect()->route('admin.users.show', $pending);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user?->id)],
             'access_level' => ['required', Rule::in(AccessLevel::all())],
-            'password' => $user === null ? ['nullable', 'string', 'min:8', 'max:255'] : ['prohibited'],
             'site_id' => $user === null ? ['nullable', 'integer', Rule::exists('sites', 'id')] : ['prohibited'],
             'role' => $user === null ? ['required_with:site_id', 'nullable', Rule::in(SiteRole::all())] : ['prohibited'],
         ]);
@@ -169,15 +216,9 @@ class UserController extends Controller
         }
 
         $user ??= new User;
+        $oldEmail = $user->email;
         $user->fill(['name' => $data['name'], 'email' => $data['email']]);
         $user->access_level = $data['access_level'];
-
-        $shownPassword = null;
-
-        if (! $user->exists) {
-            $shownPassword = filled($data['password'] ?? null) ? null : Str::password(16, symbols: false);
-            $user->password = ($data['password'] ?? null) ?: $shownPassword;
-        }
 
         $created = ! $user->exists;
         $user->save();
@@ -186,10 +227,16 @@ class UserController extends Controller
             $user->sites()->attach($data['site_id'], ['role' => $data['role']]);
         }
 
-        toast('success', 'User saved.');
+        if ($created) {
+            $this->sendInvite($user, 'invited');
+        } elseif ($user->isInvited() && $user->wasChanged('email')) {
+            // The old link was tied to the old address: replace it.
+            $user->forgetTokens($oldEmail);
+            $this->sendInvite($user, 'invite_resent');
+        } else {
+            toast('success', 'User saved.');
+        }
 
-        return redirect()
-            ->route('admin.users.show', $user)
-            ->with('shown_password', $shownPassword);
+        return redirect()->route('admin.users.show', $user);
     }
 }

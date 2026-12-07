@@ -25,6 +25,8 @@ class LoginController extends Controller
         ]);
 
         $credentials['disabled_at'] = null;
+        // Invited users have no password yet and can't sign in. The key just has to exist: it carries a query closure.
+        $credentials['has_password'] = fn ($query) => $query->whereNotNull('password');
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             throw ValidationException::withMessages([

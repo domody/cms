@@ -85,6 +85,7 @@ return [
             [AdminUserController::class, 'show'],
             [AdminUserController::class, 'update'],
             [AdminUserController::class, 'resetPassword'],
+            [AdminUserController::class, 'resendInvite'],
             [AdminUserController::class, 'toggleDisabled'],
             [AdminUserController::class, 'destroy'],
         ],
@@ -122,11 +123,9 @@ return [
             [CollectionEntryController::class, 'destroy'],
             [HistoryController::class, 'index'],
             [SiteUserController::class, 'index'],
-            [SiteUserController::class, 'create'],
-            [SiteUserController::class, 'store'],
+            // 'create', 'store' and 'resetPassword' are off until site-side invites ship (admin-only for now).
             [SiteUserController::class, 'show'],
             [SiteUserController::class, 'update'],
-            [SiteUserController::class, 'resetPassword'],
             [SiteUserController::class, 'destroy'],
         ],
 

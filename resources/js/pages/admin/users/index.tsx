@@ -14,7 +14,7 @@ type UserRow = {
     id: number;
     name: string;
     url: string;
-    disabled: boolean;
+    status: 'active' | 'invited' | 'disabled';
     site_count: number;
     first_site: string | null;
     first_role: string | null;
@@ -83,9 +83,14 @@ export default function Index({ users }: { users: UserRow[] }) {
                                     <a href={user.url} className="font-medium">
                                         {user.name}
                                     </a>
-                                    {user.disabled && (
+                                    {user.status === 'disabled' && (
                                         <Badge variant="destructive" className="ms-1">
                                             Disabled
+                                        </Badge>
+                                    )}
+                                    {user.status === 'invited' && (
+                                        <Badge variant="secondary" className="ms-1">
+                                            Invited
                                         </Badge>
                                     )}
                                 </TableCell>

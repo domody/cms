@@ -79,7 +79,7 @@ login.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     login.form = loginForm
 /**
 * @see \App\Http\Controllers\Auth\LoginController::logout
- * @see app/Http/Controllers/Auth/LoginController.php:40
+ * @see app/Http/Controllers/Auth/LoginController.php:42
  * @route '/logout'
  */
 export const logout = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -94,7 +94,7 @@ logout.definition = {
 
 /**
 * @see \App\Http\Controllers\Auth\LoginController::logout
- * @see app/Http/Controllers/Auth/LoginController.php:40
+ * @see app/Http/Controllers/Auth/LoginController.php:42
  * @route '/logout'
  */
 logout.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ logout.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Auth\LoginController::logout
- * @see app/Http/Controllers/Auth/LoginController.php:40
+ * @see app/Http/Controllers/Auth/LoginController.php:42
  * @route '/logout'
  */
 logout.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -113,7 +113,7 @@ logout.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\Auth\LoginController::logout
- * @see app/Http/Controllers/Auth/LoginController.php:40
+ * @see app/Http/Controllers/Auth/LoginController.php:42
  * @route '/logout'
  */
     const logoutForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -123,7 +123,7 @@ logout.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\Auth\LoginController::logout
- * @see app/Http/Controllers/Auth/LoginController.php:40
+ * @see app/Http/Controllers/Auth/LoginController.php:42
  * @route '/logout'
  */
         logoutForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -134,7 +134,7 @@ logout.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     logout.form = logoutForm
 /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
 export const home = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -149,7 +149,7 @@ home.definition = {
 
 /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
 home.url = (options?: RouteQueryOptions) => {
@@ -158,7 +158,7 @@ home.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
 home.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -167,7 +167,7 @@ home.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
 home.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -177,7 +177,7 @@ home.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
     const homeForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -187,7 +187,7 @@ home.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
         homeForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -196,7 +196,7 @@ home.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\HomeController::__invoke
- * @see app/Http/Controllers/HomeController.php:14
+ * @see app/Http/Controllers/HomeController.php:16
  * @route '/'
  */
         homeForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
