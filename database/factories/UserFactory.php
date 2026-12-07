@@ -58,6 +58,17 @@ class UserFactory extends Factory
     }
 
     /**
+     * Invited by an admin and not yet accepted: no password.
+     */
+    public function invited(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'password' => null,
+            'email_verified_at' => null,
+        ]);
+    }
+
+    /**
      * Indicate that the model's email address should be unverified.
      */
     public function unverified(): static

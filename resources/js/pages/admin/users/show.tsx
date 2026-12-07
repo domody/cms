@@ -1,14 +1,13 @@
-import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { destroy, resetPassword, toggleDisabled, update } from '@/actions/App/Http/Controllers/Admin/UserController';
+import { Head, router, useForm } from '@inertiajs/react';
+import { destroy, resendInvite, resetPassword, toggleDisabled, update } from '@/actions/App/Http/Controllers/Admin/UserController';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { FormSelect, type Option } from '@/components/form-select';
-import { OneTimeSecret } from '@/components/one-time-secret';
 import { AccessLevelBadge, RoleBadge } from '@/components/role-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
 type Props = {
@@ -19,6 +18,7 @@ type Props = {
         access_level: string;
         access_level_label: string;
         disabled: boolean;
+        status: 'active' | 'invited' | 'disabled';
         is_self: boolean;
     };
     sites: { id: number; name: string; url: string; role: string; role_label: string }[];
@@ -26,17 +26,12 @@ type Props = {
 };
 
 export default function Show({ user, sites, accessLevels }: Props) {
-    const { shown_password } = usePage().props;
-
     const details = useForm({ name: user.name, email: user.email, access_level: user.access_level });
-    const reset = useForm({ password: '' });
 
     return (
         <>
             <Head title={user.name} />
             <div className="max-w-3xl space-y-4">
-                {shown_password && <OneTimeSecret title={`Password for ${user.email}`} value={shown_password} />}
-
                 {user.disabled && (
                     <Alert variant="destructive">
                         <AlertDescription>
@@ -142,39 +137,45 @@ export default function Show({ user, sites, accessLevels }: Props) {
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Reset password</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <form
-                            className="flex flex-wrap items-end gap-3"
-                            // Submitting goes through the confirm dialog only; Enter in the field does nothing.
-                            onSubmit={(event) => event.preventDefault()}
-                        >
-                            <Field className="min-w-48 flex-1" data-invalid={!!reset.errors.password}>
-                                <FieldLabel htmlFor="reset_password">New password</FieldLabel>
-                                <Input
-                                    id="reset_password"
-                                    type="password"
-                                    minLength={8}
-                                    autoComplete="new-password"
-                                    placeholder="Leave blank to generate one"
-                                    value={reset.data.password}
-                                    onChange={(event) => reset.setData('password', event.target.value)}
-                                    aria-invalid={!!reset.errors.password}
-                                />
-                                {reset.errors.password && <FieldError>{reset.errors.password}</FieldError>}
-                            </Field>
+                {user.status === 'invited' && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Invitation</CardTitle>
+                            <CardDescription>
+                                They haven't set a password yet. Sending a new invitation replaces the previous link.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={user.disabled}
+                                onClick={() => router.visit(resendInvite(user.id))}
+                            >
+                                Resend invite
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {user.status === 'active' && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Password</CardTitle>
+                            <CardDescription>
+                                They'll get an email with a link, valid for an hour, to choose a new password.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
                             <ConfirmDialog
-                                trigger={<Button type="button" variant="outline">Reset password</Button>}
-                                title={`Set a new password for ${user.name}?`}
-                                confirmLabel="Reset password"
-                                onConfirm={() => reset.submit(resetPassword(user.id), { onSuccess: () => reset.reset() })}
+                                trigger={<Button type="button" variant="outline">Send password reset link</Button>}
+                                title={`Email a password reset link to ${user.email}?`}
+                                confirmLabel="Send link"
+                                onConfirm={() => router.visit(resetPassword(user.id))}
                             />
-                        </form>
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
+                )}
 
                 {!user.is_self && (
                     <Card className="ring-destructive/30">

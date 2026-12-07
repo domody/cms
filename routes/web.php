@@ -6,7 +6,9 @@ use App\Http\Controllers\Admin\SiteController as AdminSiteController;
 use App\Http\Controllers\Admin\SiteMemberController as AdminSiteMemberController;
 use App\Http\Controllers\Admin\SiteTokenController as AdminSiteTokenController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Auth\InviteController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Site\CollectionController;
 use App\Http\Controllers\Site\CollectionEntryController;
@@ -20,16 +22,28 @@ use App\Http\Controllers\Site\UserController as SiteUserController;
 use App\Http\Middleware\EnforceAcl;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SetCurrentSite;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login');
+
+    // Invitation links (set a first password).
+    Route::get('/invite/{token}', [InviteController::class, 'show'])->name('invite.show');
+    Route::post('/invite', [InviteController::class, 'store'])->middleware('throttle:set-password')->name('invite.store');
+
+    // Forgot password. The reset route's name is what Laravel's reset email links to.
+    Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'send'])->middleware('throttle:forgot-password')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'show'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'store'])->middleware('throttle:set-password')->name('password.update');
 });
 
 Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
-Route::middleware(['auth', EnsureUserIsActive::class, EnforceAcl::class])->group(function () {
+// AuthenticateSession signs a user out of every other device when their password changes.
+Route::middleware(['auth', AuthenticateSession::class, EnsureUserIsActive::class, EnforceAcl::class])->group(function () {
     // Landing
     Route::get('/', HomeController::class)->name('home');
 
@@ -71,6 +85,7 @@ Route::middleware(['auth', EnsureUserIsActive::class, EnforceAcl::class])->group
             Route::get('/{user}', 'show')->name('show');
             Route::post('/{user}', 'update')->name('update');
             Route::post('/{user}/password', 'resetPassword')->name('password');
+            Route::post('/{user}/invite', 'resendInvite')->name('invite');
             Route::post('/{user}/disabled', 'toggleDisabled')->name('disabled');
             Route::delete('/{user}', 'destroy')->name('destroy');
         });

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Notifications\InviteUser;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 
 /**
  * Users are global: they are not site-owned. Which sites a user can work in
@@ -47,9 +50,80 @@ class User extends Authenticatable
         ];
     }
 
+    protected static function booted(): void
+    {
+        // A token is keyed by email: drop it with the user, or a new account on
+        // the same address would inherit a live invite or reset link.
+        static::deleted(fn (self $user) => $user->forgetTokens());
+    }
+
     public function isAdmin(): bool
     {
         return $this->access_level === AccessLevel::ADMIN;
+    }
+
+    /**
+     * Created by an admin and has not set a password yet.
+     */
+    public function isInvited(): bool
+    {
+        return $this->password === null;
+    }
+
+    /**
+     * disabled, invited or active, for badges.
+     */
+    public function status(): string
+    {
+        return match (true) {
+            $this->isDisabled() => 'disabled',
+            $this->isInvited() => 'invited',
+            default => 'active',
+        };
+    }
+
+    /**
+     * An enabled user who still has to accept their invitation.
+     */
+    public static function pendingInvite(string $email): ?self
+    {
+        return static::where('email', $email)->whereNull('password')->whereNull('disabled_at')->first();
+    }
+
+    /**
+     * An enabled user with a password, i.e. one who may reset it. Invited users
+     * are excluded so a reset token can never stand in for an invite.
+     */
+    public static function resettable(string $email): ?self
+    {
+        return static::where('email', $email)->whereNotNull('password')->whereNull('disabled_at')->first();
+    }
+
+    /**
+     * Email a link (valid 7 days) to set a first password.
+     */
+    public function invite(): void
+    {
+        $this->notify(new InviteUser(Password::broker('invites')->createToken($this)));
+    }
+
+    /**
+     * Drop any pending invite or reset link for an address.
+     */
+    public function forgetTokens(?string $email = null): void
+    {
+        DB::table(config('auth.passwords.users.table'))->where('email', $email ?? $this->email)->delete();
+    }
+
+    /**
+     * Record an account event on every site the user belongs to. The activity
+     * log is per site, so a user with no sites leaves no entry.
+     */
+    public function recordAccountEvent(string $event): void
+    {
+        foreach ($this->sites()->pluck('sites.id') as $siteId) {
+            ActivityLog::write('user', $this->id, $this->name, $event, null, $siteId);
+        }
     }
 
     public function isDisabled(): bool

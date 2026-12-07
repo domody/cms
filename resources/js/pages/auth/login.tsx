@@ -1,5 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
 import { store } from '@/actions/App/Http/Controllers/Auth/LoginController';
+import { create as forgotPassword } from '@/actions/App/Http/Controllers/Auth/PasswordResetController';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -57,7 +58,7 @@ export default function Login({ appName }: { appName: string }) {
                                         </FieldLabel>
                                     </Field>
                                     <a
-                                        href="#"
+                                        href={forgotPassword().url}
                                         className="text-sm text-muted-foreground hover:text-foreground"
                                     >
                                         Forgot password?

@@ -26,6 +26,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Written by the sidebar's JS, so it is not encrypted.
         $middleware->encryptCookies(except: ['sidebar_state']);
 
+        // The default falls back to route('dashboard'), which needs a {site}; `/` picks the right landing.
+        $middleware->redirectUsersTo('/');
+
         // Site membership must be resolved before route model binding, so
         // bound models ({page:slug}) are looked up through SiteScope.
         $middleware->prependToPriorityList(

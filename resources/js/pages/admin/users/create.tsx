@@ -46,6 +46,9 @@ export default function Create({ sites, accessLevels, roles, defaults }: Props) 
                                             maxLength={255}
                                             aria-invalid={!!errors.email}
                                         />
+                                        <FieldDescription>
+                                            They'll be emailed a link (valid for 7 days) to set their own password.
+                                        </FieldDescription>
                                         {errors.email && <FieldError>{errors.email}</FieldError>}
                                     </Field>
                                 </div>
@@ -67,24 +70,6 @@ export default function Create({ sites, accessLevels, roles, defaults }: Props) 
                                     {errors.access_level && (
                                         <FieldError>{errors.access_level}</FieldError>
                                     )}
-                                </Field>
-
-                                <Field data-invalid={!!errors.password}>
-                                    <FieldLabel htmlFor="password">Password</FieldLabel>
-                                    <Input
-                                        id="password"
-                                        name="password"
-                                        type="password"
-                                        minLength={8}
-                                        autoComplete="new-password"
-                                        placeholder="Leave blank to generate one"
-                                        aria-invalid={!!errors.password}
-                                    />
-                                    <FieldDescription>
-                                        A generated password is shown once after saving, so you can
-                                        pass it on.
-                                    </FieldDescription>
-                                    {errors.password && <FieldError>{errors.password}</FieldError>}
                                 </Field>
 
                                 <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2">
@@ -116,7 +101,7 @@ export default function Create({ sites, accessLevels, roles, defaults }: Props) 
 
                                 <div className="flex items-center gap-2">
                                     <Button type="submit" disabled={processing}>
-                                        Create user
+                                        Send invitation
                                     </Button>
                                     <a
                                         href={index().url}

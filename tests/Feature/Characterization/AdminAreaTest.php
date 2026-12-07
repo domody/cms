@@ -10,7 +10,11 @@ use App\Models\PersonalAccessToken;
 use App\Models\Site;
 use App\Models\SiteRole;
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
+use App\Notifications\InviteUser;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Contracts\Notifications\Dispatcher;
+use Illuminate\Support\Facades\Notification;
+use Symfony\Component\Mailer\Exception\TransportException;
 
 /**
  * The /admin area: dashboard, sites (+ members, + API tokens) and users.
@@ -287,8 +291,9 @@ class AdminAreaTest extends CharacterizationTestCase
 
     // ---- Users -----------------------------------------------------------------------------
 
-    public function test_creating_a_user_generates_a_password_shown_once_and_can_attach_them_to_a_site(): void
+    public function test_creating_a_user_emails_an_invitation_and_can_attach_them_to_a_site(): void
     {
+        Notification::fake();
         $site = $this->site('own');
 
         $response = $this->actingAs($this->admin())->post('/admin/users', [
@@ -301,20 +306,104 @@ class AdminAreaTest extends CharacterizationTestCase
 
         $user = User::where('email', 'ann@example.test')->firstOrFail();
         $response->assertRedirect("/admin/users/{$user->id}");
-        $this->assertSame(16, strlen(session('shown_password')));
-        $this->assertTrue(Hash::check(session('shown_password'), $user->password));
+        $this->assertNull($user->password);
+        $this->assertSame('invited', $user->status());
         $this->assertSame(SiteRole::ADMIN, $user->roleOn($site));
-        $this->assertToast('success', 'User saved.');
+        $this->assertToast('success', 'Invitation sent to ann@example.test.');
+        $this->assertNull(session('shown_password'));
+        Notification::assertSentTo($user, InviteUser::class);
+        $this->assertSame(1, ActivityLog::withoutGlobalScopes()->where('event', 'invited')->where('subject_id', $user->id)->count());
     }
 
-    public function test_creating_a_user_with_a_chosen_password_shows_nothing(): void
+    public function test_a_password_cannot_be_chosen_when_creating_a_user(): void
     {
+        Notification::fake();
+
         $this->actingAs($this->admin())->post('/admin/users', [
             'name' => 'Ann', 'email' => 'ann@example.test', 'access_level' => AccessLevel::CUSTOMER, 'password' => 'chosen-password',
         ]);
 
-        $this->assertNull(session('shown_password'));
-        $this->assertTrue(Hash::check('chosen-password', User::where('email', 'ann@example.test')->firstOrFail()->password));
+        $this->assertNull(User::where('email', 'ann@example.test')->firstOrFail()->password);
+    }
+
+    public function test_a_failed_invitation_email_keeps_the_user_and_says_so(): void
+    {
+        $this->mock(Dispatcher::class, fn ($mock) => $mock->shouldReceive('send')->andThrow(new TransportException('smtp down')));
+
+        $this->actingAs($this->admin())->post('/admin/users', [
+            'name' => 'Ann', 'email' => 'ann@example.test', 'access_level' => AccessLevel::CUSTOMER,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('users', ['email' => 'ann@example.test', 'password' => null]);
+        $this->assertToast('error', 'could not be sent');
+    }
+
+    public function test_adding_someone_who_was_invited_but_never_accepted_resends_instead_of_failing(): void
+    {
+        Notification::fake();
+        $pending = User::factory()->invited()->create(['name' => 'Original', 'email' => 'ann@example.test']);
+
+        $this->actingAs($this->admin())->post('/admin/users', [
+            'name' => 'Changed', 'email' => 'ann@example.test', 'access_level' => AccessLevel::ADMIN,
+        ])->assertRedirect("/admin/users/{$pending->id}")->assertSessionHasNoErrors();
+
+        Notification::assertSentToTimes($pending, InviteUser::class, 1);
+        $this->assertSame('Original', $pending->fresh()->name);
+        $this->assertFalse($pending->fresh()->isAdmin());
+    }
+
+    public function test_adding_someone_who_already_has_a_password_is_still_refused(): void
+    {
+        Notification::fake();
+        User::factory()->create(['email' => 'ann@example.test']);
+
+        $this->actingAs($this->admin())->post('/admin/users', [
+            'name' => 'Ann', 'email' => 'ann@example.test', 'access_level' => AccessLevel::CUSTOMER,
+        ])->assertSessionHasErrors('email');
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_resending_an_invite_replaces_the_old_link_and_only_applies_to_invited_users(): void
+    {
+        Notification::fake();
+        $admin = $this->admin();
+        $invited = User::factory()->invited()->create();
+        $active = User::factory()->create();
+        $disabled = User::factory()->invited()->create(['disabled_at' => now()]);
+
+        $this->actingAs($admin)->post("/admin/users/{$invited->id}/invite")->assertRedirect("/admin/users/{$invited->id}");
+        Notification::assertSentTo($invited, InviteUser::class);
+
+        $this->actingAs($admin)->post("/admin/users/{$active->id}/invite")->assertStatus(422);
+        $this->actingAs($admin)->post("/admin/users/{$disabled->id}/invite")->assertStatus(422);
+        Notification::assertSentTimes(InviteUser::class, 1);
+    }
+
+    public function test_changing_an_invited_users_email_replaces_the_invitation(): void
+    {
+        Notification::fake();
+        $invited = User::factory()->invited()->create(['email' => 'old@example.test']);
+        $invited->invite();
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => 'old@example.test']);
+
+        $this->actingAs($this->admin())->post("/admin/users/{$invited->id}", [
+            'name' => $invited->name, 'email' => 'new@example.test', 'access_level' => AccessLevel::CUSTOMER,
+        ])->assertRedirect();
+
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'old@example.test']);
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => 'new@example.test']);
+    }
+
+    public function test_deleting_a_user_also_drops_their_pending_link(): void
+    {
+        Notification::fake();
+        $invited = User::factory()->invited()->create(['email' => 'gone@example.test']);
+        $invited->invite();
+
+        $this->actingAs($this->admin())->delete("/admin/users/{$invited->id}");
+
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'gone@example.test']);
     }
 
     public function test_creating_an_admin_user_is_possible_here(): void
@@ -336,7 +425,6 @@ class AdminAreaTest extends CharacterizationTestCase
         $this->actingAs($admin)->post('/admin/users', ['email' => 'taken@example.test'] + $valid)->assertSessionHasErrors('email');
         $this->actingAs($admin)->post('/admin/users', ['email' => 'nope'] + $valid)->assertSessionHasErrors('email');
         $this->actingAs($admin)->post('/admin/users', ['access_level' => 'god'] + $valid)->assertSessionHasErrors('access_level');
-        $this->actingAs($admin)->post('/admin/users', ['password' => 'short'] + $valid)->assertSessionHasErrors('password');
         $this->actingAs($admin)->post('/admin/users', ['site_id' => 9999, 'role' => 'editor'] + $valid)->assertSessionHasErrors('site_id');
         $this->actingAs($admin)->post('/admin/users', ['site_id' => $site->id] + $valid)->assertSessionHasErrors('role');
         $this->actingAs($admin)->post('/admin/users', ['site_id' => $site->id, 'role' => 'boss'] + $valid)->assertSessionHasErrors('role');
@@ -359,11 +447,17 @@ class AdminAreaTest extends CharacterizationTestCase
         $this->assertSame('new@example.test', $user->email);
         $this->assertTrue($user->isAdmin());
 
-        foreach (['password' => 'whatever123', 'site_id' => $site->id, 'role' => 'editor'] as $field => $value) {
+        foreach (['site_id' => $site->id, 'role' => 'editor'] as $field => $value) {
             $this->actingAs($admin)->post("/admin/users/{$user->id}", [
                 'name' => 'X', 'email' => 'new@example.test', 'access_level' => AccessLevel::ADMIN, $field => $value,
             ])->assertSessionHasErrors($field);
         }
+
+        $hash = $user->fresh()->password;
+        $this->actingAs($admin)->post("/admin/users/{$user->id}", [
+            'name' => 'X', 'email' => 'new@example.test', 'access_level' => AccessLevel::ADMIN, 'password' => 'whatever123!A',
+        ]);
+        $this->assertSame($hash, $user->fresh()->password);
     }
 
     public function test_updating_a_user_keeps_their_own_email_valid_and_rejects_anothers(): void
@@ -389,22 +483,37 @@ class AdminAreaTest extends CharacterizationTestCase
         $this->assertTrue($admin->fresh()->isAdmin());
     }
 
-    public function test_resetting_a_password_sets_the_given_one_or_generates_one_shown_once(): void
+    public function test_an_admin_emails_an_active_user_a_reset_link_and_never_sets_the_password(): void
     {
+        Notification::fake();
         $user = User::factory()->create();
+        $hash = $user->password;
         $admin = $this->admin();
 
-        $this->actingAs($admin)->post("/admin/users/{$user->id}/password", ['password' => 'too'])->assertSessionHasErrors('password');
+        $this->actingAs($admin)->post("/admin/users/{$user->id}/password")->assertRedirect("/admin/users/{$user->id}");
 
-        $this->actingAs($admin)->post("/admin/users/{$user->id}/password", ['password' => 'chosen-password'])
-            ->assertRedirect("/admin/users/{$user->id}")
-            ->assertSessionHas('shown_password', 'chosen-password');
-        $this->assertTrue(Hash::check('chosen-password', $user->fresh()->password));
+        Notification::assertSentTo($user, ResetPassword::class);
+        $this->assertToast('success', "Reset link sent to {$user->email}.");
+        $this->assertSame($hash, $user->fresh()->password);
+        $this->assertNull(session('shown_password'));
 
+        // Sent again straight away: the broker's throttle answers, nothing more is sent.
         $this->actingAs($admin)->post("/admin/users/{$user->id}/password");
-        $generated = session('shown_password');
-        $this->assertSame(16, strlen($generated));
-        $this->assertTrue(Hash::check($generated, $user->fresh()->password));
+        $this->assertToast('error', 'Wait a minute');
+        Notification::assertSentToTimes($user, ResetPassword::class, 1);
+    }
+
+    public function test_a_reset_link_is_refused_for_invited_and_disabled_users(): void
+    {
+        Notification::fake();
+        $admin = $this->admin();
+        $invited = User::factory()->invited()->create();
+        $disabled = User::factory()->create(['disabled_at' => now()]);
+
+        $this->actingAs($admin)->post("/admin/users/{$invited->id}/password")->assertStatus(422);
+        $this->actingAs($admin)->post("/admin/users/{$disabled->id}/password")->assertStatus(422);
+
+        Notification::assertNothingSent();
     }
 
     public function test_disabling_and_enabling_a_user_toggles_and_blocks_login(): void

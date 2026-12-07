@@ -42,14 +42,33 @@ class SiteMembersTest extends CharacterizationTestCase
         $this->actingAs($admin);
 
         $this->get('/own/users')->assertOk();
-        $this->get('/own/users/create')->assertOk();
+        $this->get('/own/users/create')->assertNotFound(); // off until site-side invites ship
         $this->get("/own/users/{$editor->id}")->assertOk();
         $this->post("/own/users/{$editor->id}/role", ['role' => 'admin'])->assertNotFound();
         $this->assertSame(SiteRole::EDITOR, $editor->roleOn($site));
     }
 
+    public function test_site_roles_cannot_add_members_or_reset_passwords_for_now(): void
+    {
+        $site = $this->site('own');
+        $owner = $this->member($site, SiteRole::OWNER);
+        $member = $this->member($site, SiteRole::EDITOR);
+        $hash = $member->password;
+
+        $this->actingAs($owner);
+
+        $this->get('/own/users/create')->assertNotFound();
+        $this->post('/own/users', ['name' => 'New', 'email' => 'new@example.test', 'role' => 'editor'])->assertNotFound();
+        $this->post("/own/users/{$member->id}/password", ['password' => 'A-chosen-password-1!'])->assertNotFound();
+
+        $this->assertDatabaseMissing('users', ['email' => 'new@example.test']);
+        $this->assertSame($hash, $member->fresh()->password);
+    }
+
     public function test_an_owner_adds_a_brand_new_person_with_a_generated_password_shown_once(): void
     {
+        $this->markTestSkipped('Off: site-side adding is closed in config/acl.php until it becomes an invite.');
+
         $site = $this->site('own');
         $owner = $this->member($site, SiteRole::OWNER);
 
@@ -68,6 +87,8 @@ class SiteMembersTest extends CharacterizationTestCase
 
     public function test_adding_an_existing_account_attaches_it_without_changing_the_account_or_showing_a_password(): void
     {
+        $this->markTestSkipped('Off: site-side adding is closed in config/acl.php until it becomes an invite.');
+
         $site = $this->site('own');
         $owner = $this->member($site, SiteRole::OWNER);
         $existing = User::factory()->create(['name' => 'Original', 'email' => 'old@example.test']);
@@ -82,6 +103,8 @@ class SiteMembersTest extends CharacterizationTestCase
 
     public function test_adding_a_member_validates_input_and_refuses_duplicates(): void
     {
+        $this->markTestSkipped('Off: site-side adding is closed in config/acl.php until it becomes an invite.');
+
         $site = $this->site('own');
         $owner = $this->member($site, SiteRole::OWNER, ['email' => 'owner@example.test']);
 
@@ -96,6 +119,8 @@ class SiteMembersTest extends CharacterizationTestCase
 
     public function test_only_owners_can_add_another_owner_and_admins_are_limited_to_admin_and_editor(): void
     {
+        $this->markTestSkipped('Off: site-side adding is closed in config/acl.php until it becomes an invite.');
+
         $site = $this->site('own');
         $admin = $this->member($site, SiteRole::ADMIN);
 
@@ -171,13 +196,14 @@ class SiteMembersTest extends CharacterizationTestCase
 
         foreach ([$shared, $platformAdmin] as $member) {
             $this->actingAs($owner)->post("/own/users/{$member->id}", ['name' => 'Hacked', 'email' => 'h@example.test'])->assertForbidden();
-            $this->actingAs($owner)->post("/own/users/{$member->id}/password", ['password' => 'new-password-123'])->assertForbidden();
             $this->assertNotSame('Hacked', $member->fresh()->name);
         }
     }
 
     public function test_resetting_a_members_password_sets_the_given_one_or_generates_one_and_logs_it(): void
     {
+        $this->markTestSkipped('Off: site-side password reset is closed in config/acl.php until it becomes an emailed link.');
+
         $site = $this->site('own');
         $owner = $this->member($site, SiteRole::OWNER);
         $member = $this->member($site, SiteRole::EDITOR);
@@ -257,7 +283,6 @@ class SiteMembersTest extends CharacterizationTestCase
         $owner = $this->member($site, SiteRole::OWNER);
 
         $this->actingAs($admin)->post("/own/users/{$owner->id}", ['name' => 'X', 'email' => 'x@example.test'])->assertForbidden();
-        $this->actingAs($admin)->post("/own/users/{$owner->id}/password")->assertForbidden();
         $this->actingAs($admin)->delete("/own/users/{$owner->id}")->assertForbidden();
     }
 
